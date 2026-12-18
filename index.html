@@ -1,31 +1,37 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
+  <head>
+    <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-      <title>InvestCalc: SIP, Lumpsum & Target Calculator</title>
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-          <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&display=swap" rel="stylesheet">
-            <link rel="stylesheet" href="style.css">
-              <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
-                <script src="script.js" defer></script>
-                </head>
-                <body>
-                  <header>
-                      <nav class="wrap">
-                            <a class="brand" href="#sip"><strong>InvestCalc</strong><small>Smart Investment Planning</small></a>
-                                  <div class="tabs" role="tablist">
-                                          <button type="button" role="tab" data-tab="sip">SIP</button>
-                                                  <button type="button" role="tab" data-tab="lumpsum">Lumpsum</button>
-                                                  <button type="button" role="tab" data-tab="target">Target</button>
-                                                        </div>
-                                                            </nav>
-                                                              </header>
+    <meta name="theme-color" content="#05080c">
+    <meta name="description" content="Calculate SIP, lumpsum, and target investments.">
+    <title>Investment Calculator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap" aria-label="Main navigation">
+        <a class="brand" href="#sip">
+          <span class="brand-mark" aria-hidden="true">i</span>
+          <strong>InvestCalc</strong>
+        </a>
+        <div class="tabs" role="tablist" aria-label="Calculator type">
+          <button type="button" role="tab" data-tab="sip">SIP</button>
+          <button type="button" role="tab" data-tab="lumpsum">Lumpsum</button>
+          <button type="button" role="tab" data-tab="target">Target</button>
+        </div>
+      </nav>
+    </header>
 
-                                                                <main class="wrap">
-                                                                    <section id="sip" class="calc" data-type="sip" aria-label="SIP calculator"></section>
-                                                                        <section id="lumpsum" class="calc" data-type="lumpsum" aria-label="Lumpsum calculator"></section>
-                                                                        <section id="target" class="calc" data-type="target" aria-label="Target calculator"></section>
-                                                                          </main>
-                                                                          </body>
-                                                                          </html>
+    <main class="wrap">
+      <section id="sip" class="calc" data-type="sip" aria-label="SIP calculator"></section>
+      <section id="lumpsum" class="calc" data-type="lumpsum" aria-label="Lumpsum calculator"></section>
+      <section id="target" class="calc" data-type="target" aria-label="Target calculator"></section>
+    </main>
+  </body>
+</html>
