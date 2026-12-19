@@ -44,12 +44,12 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
           if(controller.signal.aborted)return;
           if(!categoryResponse.ok)throw new Error(categoryData.error||"Unable to load the category average");
           const average=categoryData.categoryAverage;
-          if(average&&typeof average.annualizedReturn==="number"&&Number.isFinite(average.annualizedReturn)&&Number.isInteger(average.lookbackYears)&&average.lookbackYears>0&&Number.isInteger(average.fundCount)&&average.fundCount>=3){
+          if(average&&typeof average.annualizedReturn==="number"&&Number.isFinite(average.annualizedReturn)&&Number.isInteger(average.lookbackYears)&&average.lookbackYears>0&&Number.isInteger(average.fundCount)&&average.fundCount>=3&&Array.isArray(average.monthlyReturns)&&average.monthlyReturns.length>=36&&average.monthlyReturns.every((value:unknown)=>typeof value==="number"&&Number.isFinite(value)&&value>0)){
             setCategoryAverage(average as CategoryAverage);
             setCategoryAverageStatus("ready");
           }else{
             setCategoryAverageStatus("unavailable");
-            setCategoryAverageMessage("Fewer than three sampled category funds have valid 5-year NAV returns.");
+            setCategoryAverageMessage("The category sample does not contain enough shared NAV history to build an average graph.");
           }
         }).catch(categoryError=>{
           if(!controller.signal.aborted){
@@ -69,7 +69,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     if(filtered.length<=maxPoints)return filtered;
     return Array.from({length:maxPoints},(_,index)=>filtered[Math.round(index*(filtered.length-1)/(maxPoints-1))]);
   },[filtered]);
-  const projection=useMemo(()=>projectFromHistoricalNav(history,amount,years,investmentType,categoryAverage?.annualizedReturn??null),[history,amount,years,investmentType,categoryAverage]);
+  const projection=useMemo(()=>projectFromHistoricalNav(history,amount,years,investmentType,categoryAverage),[history,amount,years,investmentType,categoryAverage]);
   if(loading)return <main className="shell fund-page"><div className="card loading-card" role="status">Loading fund history…</div></main>;
   if(error)return <main className="shell fund-page"><div className="card error-card" role="alert"><p>{error}</p><button className="btn" onClick={()=>{setLoading(true);setLoadAttempt(attempt=>attempt+1);}}>Try again</button></div></main>;
   if(!fund)return <main className="shell fund-page"><div className="card error-card" role="alert">Fund details are unavailable.</div></main>;
@@ -89,8 +89,8 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     <section className="cagr-grid">{[["1Y",f.oneYear],["3Y",f.threeYear],["5Y",f.fiveYear],["10Y",f.tenYear]].map(([label,value])=><div className="card cagr-card" key={String(label)}><div className="muted" style={{fontSize:12}}>{label} CAGR</div><strong style={{fontSize:20}}>{typeof value==="number"?`${value.toFixed(2)}%`:"N/A"}</strong></div>)}</section>
     <section className="card scenario-card">
       <h2 style={{marginTop:0}}>Estimated future value</h2>
-      <p className="muted" style={{fontSize:13}}>{projection?.coversRequestedHistory?"Minimum reduces this fund’s annualized return by 40% (at least 2 percentage points), while base replays its monthly NAV pattern. The category case uses the mean 5-year CAGR of recently updated funds in the same category.":projection?"When the fund’s NAV history is shorter than the selected period, fund-specific returns are not extrapolated. Minimum uses a category-based rate 40% below the average (at least 2 percentage points); the category case uses the average itself.":history.length<2?"At least two valid NAV observations are needed for a fund projection.":categoryAverageStatus==="loading"?"This fund’s NAV history does not cover the selected period; the category average is loading.":"This fund’s NAV history does not cover the selected period and a category average is unavailable, so no projection is shown."} These are illustrations, not forecasts.</p>
-      {categoryAverage&&<p className="muted" style={{fontSize:12}}>{f.category} category average: {categoryAverage.annualizedReturn.toFixed(2)}% annualized across {categoryAverage.fundCount} sampled funds with {categoryAverage.lookbackYears}-year NAV history.</p>}
+      <p className="muted" style={{fontSize:13}}>{projection?.coversRequestedHistory?"Minimum reduces this fund’s annualized return by 40% (at least 2 percentage points), while base replays its monthly NAV pattern. The category case replays the sampled category’s average monthly NAV changes, scaled to its mean 5-year CAGR.":projection?"When the fund’s NAV history is shorter than the selected period, fund-specific returns are not extrapolated. Minimum and category cases replay the sampled category’s average monthly NAV changes, with minimum scaled 40% below its mean 5-year CAGR.":history.length<2?"At least two valid NAV observations are needed for a fund projection.":categoryAverageStatus==="loading"?"This fund’s NAV history does not cover the selected period; the category average is loading.":"This fund’s NAV history does not cover the selected period and a category average is unavailable, so no projection is shown."} These are illustrations, not forecasts.</p>
+      {categoryAverage&&<p className="muted" style={{fontSize:12}}>{f.category} category average: {categoryAverage.annualizedReturn.toFixed(2)}% annualized across {categoryAverage.fundCount} sampled funds; its graph uses {categoryAverage.monthlyReturns.length} months of shared NAV history, repeating that pattern only when needed to fill the projection period.</p>}
       {categoryAverageStatus==="loading"&&<p className="muted" role="status" style={{fontSize:12}}>Loading the category’s 5-year average…</p>}
       {(categoryAverageStatus==="unavailable"||categoryAverageStatus==="error")&&<p className="muted" role="status" style={{fontSize:12}}>{categoryAverageMessage} {projection?.coversRequestedHistory?"Fund-based cases remain available.":"Projections are withheld because the fund history does not cover this period."}</p>}
       <div className="sim-controls">
@@ -99,7 +99,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
         <label className="sim-input"><span className="muted" style={{fontSize:12}}>Duration (years)</span><NumericInput id="projection-years" label="Projection duration in years" value={years} min={1} max={40} integer onChange={setYears}/></label>
       </div>
       {(staleNav||navAgeUnknown)&&<p className="stale-data" role="note">{staleNav?`The latest NAV is ${navAgeDays} days old; verify current fund data before using these scenarios.`:"The latest NAV date could not be verified; check the source data before using these scenarios."}</p>}
-      {projection&&<p className="muted" style={{fontSize:12}}>{projection.coversRequestedHistory?`Fund history covers the selected ${years}-year period (${projection.historyStart} to ${projection.historyEnd}); fund-based cases use these monthly NAV movements. Fund reference return: ${projection.referenceRate.toFixed(2)}% annualized.`:`Only ${projection.historyYears.toFixed(1)} years of fund history are available (${projection.historyStart} to ${projection.historyEnd}), shorter than the selected ${years}-year period. Fund returns are not extrapolated; category cases use the 5-year category average.`}</p>}
+      {projection&&<p className="muted" style={{fontSize:12}}>{projection.coversRequestedHistory?`Fund history covers the selected ${years}-year period (${projection.historyStart} to ${projection.historyEnd}); the base case follows its monthly NAV movements. Fund reference return: ${projection.referenceRate.toFixed(2)}% annualized.`:`Only ${projection.historyYears.toFixed(1)} years of fund history are available (${projection.historyStart} to ${projection.historyEnd}), shorter than the selected ${years}-year period. Fund returns are not extrapolated; category projections replay the sampled monthly NAV pattern, repeating it to fill the period.`}</p>}
       {!projection
         ?<p className="muted">{history.length<2?"Scenarios are unavailable because this fund needs at least two valid NAV observations.":categoryAverageStatus==="loading"?"Category-based scenarios will appear when the category average finishes loading.":"The fund history does not cover this period and no usable category average is available, so projections are withheld."}</p>
         :scenarios.length===0
@@ -109,7 +109,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
           <div style={{marginTop:24}}>
             <div className="chart-heading" style={{marginBottom:8}}>
               <strong>Projected value over time</strong>
-              <span className="muted" style={{fontSize:12}}>{categoryAverage?"Category average uses the sampled 5-year mean return.":"Fund-based cases replay monthly NAV movements."}</span>
+              <span className="muted" style={{fontSize:12}}>{categoryAverage?"Category line replays the sampled category’s average monthly NAV pattern.":"Fund-based cases replay monthly NAV movements."}</span>
             </div>
             <div className="chart-frame" style={{height:300}}>
               <ResponsiveContainer width="100%" height="100%">

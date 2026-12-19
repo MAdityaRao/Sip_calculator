@@ -1,4 +1,5 @@
 import {subtractUtcMonths} from "./dates";
+import type {CategoryAverage} from "./types";
 
 export type NavObservation={date:string;nav:number};
 export type InvestmentType="SIP"|"Lumpsum";
@@ -24,12 +25,17 @@ export type HistoricalProjection={
 
 const clampRate=(rate:number)=>Math.max(-99,Math.min(100,rate));
 
+function hasCategoryPattern(value:CategoryAverage|null):value is CategoryAverage{
+  return value!==null&&Number.isFinite(value.annualizedReturn)&&Array.isArray(value.monthlyReturns)
+    &&value.monthlyReturns.length>=12&&value.monthlyReturns.every(factor=>Number.isFinite(factor)&&factor>0);
+}
+
 export function projectFromHistoricalNav(
   observations:NavObservation[],
   amount:number,
   years:number,
   investmentType:InvestmentType,
-  categoryAverageRate:number|null
+  categoryAverage:CategoryAverage|null
 ):HistoricalProjection|null {
   if(!Number.isFinite(amount)||amount<=0||!Number.isInteger(years)||years<=0)return null;
 
@@ -48,8 +54,9 @@ export function projectFromHistoricalNav(
 
   const latest=monthlyHistory.at(-1)!;
   const requestedStart=subtractUtcMonths(new Date(latest.date),years*12);
-  const firstInRange=monthlyHistory.findIndex(observation=>new Date(observation.date)>=requestedStart);
-  const startIndex=firstInRange<0?0:Math.max(0,firstInRange-1);
+  const coversRequestedHistory=new Date(monthlyHistory[0].date)<=requestedStart;
+  const requiredObservations=years*12+1;
+  const startIndex=Math.max(0,monthlyHistory.length-requiredObservations);
   const historyWindow=monthlyHistory.slice(startIndex);
   if(historyWindow.length<2)return null;
 
@@ -60,10 +67,8 @@ export function projectFromHistoricalNav(
 
   const referenceRate=(Math.pow(latest.nav/start.nav,1/historyYears)-1)*100;
   if(!Number.isFinite(referenceRate))return null;
-  const coversRequestedHistory=new Date(monthlyHistory[0].date)<=requestedStart;
-  const usableCategoryRate=typeof categoryAverageRate==="number"&&Number.isFinite(categoryAverageRate)
-    ?clampRate(categoryAverageRate)
-    :null;
+  const usableCategoryAverage=hasCategoryPattern(categoryAverage)?categoryAverage:null;
+  const usableCategoryRate=usableCategoryAverage?clampRate(usableCategoryAverage.annualizedReturn):null;
   if(!coversRequestedHistory&&usableCategoryRate===null)return null;
 
   const scenarios:ProjectionScenario[]=[];
@@ -84,6 +89,19 @@ export function projectFromHistoricalNav(
     );
   }
 
+  const scenarioReturns:Partial<Record<ProjectionKey,number[]>>={};
+  for(const scenario of scenarios){
+    if(scenario.key==="base"){
+      scenarioReturns.base=monthlyReturns;
+      continue;
+    }
+    const sourceReturns=scenario.key==="categoryAverage"||!coversRequestedHistory
+      ?usableCategoryAverage?.monthlyReturns
+      :monthlyReturns;
+    if(!sourceReturns)return null;
+    scenarioReturns[scenario.key]=normalizeReturnsToRate(sourceReturns,scenario.rate);
+  }
+
   const states:Record<ProjectionKey,{nav:number;units:number}>={
     minimum:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0},
     base:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0},
@@ -98,7 +116,6 @@ export function projectFromHistoricalNav(
   }];
 
   for(let month=1;month<=years*12;month++){
-    const historicalReturn=monthlyReturns[(month-1)%monthlyReturns.length];
     const point:ProjectionPoint={
       year:month/12,
       invested:investmentType==="SIP"?amount*month:amount,
@@ -107,17 +124,14 @@ export function projectFromHistoricalNav(
       categoryAverage:0
     };
 
-    scenarios.forEach(scenario=>{
+    for(const scenario of scenarios){
       const state=states[scenario.key];
       if(investmentType==="SIP")state.units+=amount/state.nav;
-      if(scenario.key==="categoryAverage"||!coversRequestedHistory){
-        state.nav*=Math.pow(1+scenario.rate/100,1/12);
-      }else{
-        const monthlyAdjustment=Math.exp((scenario.rate-referenceRate)/1200);
-        state.nav*=historicalReturn*monthlyAdjustment;
-      }
+      const returns=scenarioReturns[scenario.key];
+      if(!returns?.length)return null;
+      state.nav*=returns[(month-1)%returns.length];
       point[scenario.key]=state.units*state.nav;
-    });
+    }
 
     points.push(point);
   }
@@ -132,4 +146,11 @@ export function projectFromHistoricalNav(
     scenarios,
     points
   };
+}
+
+function normalizeReturnsToRate(monthlyReturns:number[],annualRate:number){
+  const averageMonthlyLog=monthlyReturns.reduce((total,factor)=>total+Math.log(factor),0)/monthlyReturns.length;
+  const targetMonthlyLog=Math.log1p(annualRate/100)/12;
+  const adjustment=Math.exp(targetMonthlyLog-averageMonthlyLog);
+  return monthlyReturns.map(factor=>factor*adjustment);
 }
