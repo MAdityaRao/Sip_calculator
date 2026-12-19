@@ -2,14 +2,14 @@ import {subtractUtcMonths} from "./dates";
 
 export type NavObservation={date:string;nav:number};
 export type InvestmentType="SIP"|"Lumpsum";
-export type ProjectionKey="minimum"|"base"|"maximum";
+export type ProjectionKey="minimum"|"base"|"categoryAverage";
 export type ProjectionScenario={key:ProjectionKey;label:string;rate:number};
 export type ProjectionPoint={
   year:number;
   invested:number;
   minimum:number;
   base:number;
-  maximum:number;
+  categoryAverage:number;
 };
 export type HistoricalProjection={
   referenceRate:number;
@@ -28,7 +28,8 @@ export function projectFromHistoricalNav(
   observations:NavObservation[],
   amount:number,
   years:number,
-  investmentType:InvestmentType
+  investmentType:InvestmentType,
+  categoryAverageRate:number|null
 ):HistoricalProjection|null {
   if(!Number.isFinite(amount)||amount<=0||!Number.isInteger(years)||years<=0)return null;
 
@@ -62,21 +63,23 @@ export function projectFromHistoricalNav(
   const spread=Math.max(2,Math.abs(referenceRate)*0.4);
   const scenarios:ProjectionScenario[]=[
     {key:"minimum",label:"Minimum",rate:clampRate(referenceRate-spread)},
-    {key:"base",label:"Base case",rate:clampRate(referenceRate)},
-    {key:"maximum",label:"Maximum (optimistic)",rate:clampRate(referenceRate+spread)}
+    {key:"base",label:"Base case",rate:clampRate(referenceRate)}
   ];
+  if(typeof categoryAverageRate==="number"&&Number.isFinite(categoryAverageRate)){
+    scenarios.push({key:"categoryAverage",label:"Category average",rate:clampRate(categoryAverageRate)});
+  }
 
   const states:Record<ProjectionKey,{nav:number;units:number}>={
     minimum:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0},
     base:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0},
-    maximum:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0}
+    categoryAverage:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0}
   };
   const points:ProjectionPoint[]=[{
     year:0,
     invested:investmentType==="SIP"?0:amount,
     minimum:investmentType==="SIP"?0:amount,
     base:investmentType==="SIP"?0:amount,
-    maximum:investmentType==="SIP"?0:amount
+    categoryAverage:investmentType==="SIP"?0:amount
   }];
 
   for(let month=1;month<=years*12;month++){
@@ -86,14 +89,18 @@ export function projectFromHistoricalNav(
       invested:investmentType==="SIP"?amount*month:amount,
       minimum:0,
       base:0,
-      maximum:0
+      categoryAverage:0
     };
 
     scenarios.forEach(scenario=>{
       const state=states[scenario.key];
       if(investmentType==="SIP")state.units+=amount/state.nav;
-      const monthlyAdjustment=Math.exp((scenario.rate-referenceRate)/1200);
-      state.nav*=historicalReturn*monthlyAdjustment;
+      if(scenario.key==="categoryAverage"){
+        state.nav*=Math.pow(1+scenario.rate/100,1/12);
+      }else{
+        const monthlyAdjustment=Math.exp((scenario.rate-referenceRate)/1200);
+        state.nav*=historicalReturn*monthlyAdjustment;
+      }
       point[scenario.key]=state.units*state.nav;
     });
 

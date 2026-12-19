@@ -1,4 +1,5 @@
 export type NavObservation={date:string;nav:number};
+export type CategoryAverage={annualizedReturn:number;lookbackYears:number;fundCount:number};
 export type MutualFundSummary={
   schemeCode:number;schemeName:string;amc:string|null;latestNav:number|null;navDate:string|null;
   navAgeDays:number|null;

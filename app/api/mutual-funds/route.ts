@@ -76,13 +76,21 @@ export async function GET(request:NextRequest){
     const fresh=available.filter(fund=>fund.navAgeDays!==null&&fund.navAgeDays<=7);
     const staleCount=available.filter(fund=>fund.navAgeDays!==null&&fund.navAgeDays>7).length;
     const unknownAgeCount=available.filter(fund=>fund.navAgeDays===null).length;
+    const fiveYearReturns=fresh
+      .map(fund=>fund.fiveYear)
+      .filter((value):value is number=>typeof value==="number"&&Number.isFinite(value));
+    const categoryAverage=fiveYearReturns.length>=3?{
+      annualizedReturn:fiveYearReturns.reduce((total,value)=>total+value,0)/fiveYearReturns.length,
+      lookbackYears:5,
+      fundCount:fiveYearReturns.length
+    }:null;
     fresh.sort((a,b)=>score(b)-score(a)||a.schemeName.localeCompare(b.schemeName));
     const warnings=[
       unavailableCount?`NAV history could not be loaded for ${unavailableCount} of ${pool.length} sampled schemes.`:"",
       staleCount?`${staleCount} schemes with NAV data older than 7 days were excluded from rankings.`:"",
       unknownAgeCount?`${unknownAgeCount} schemes without a verifiable NAV date were excluded from rankings.`:""
     ].filter(Boolean);
-    return NextResponse.json({funds:fresh.slice(0,10),warning:warnings.join(" ")||undefined,source:"MFAPI (api.mfapi.in)",lastUpdated:new Date().toISOString(),sampleSize:pool.length    },{
+    return NextResponse.json({funds:fresh.slice(0,10),categoryAverage,warning:warnings.join(" ")||undefined,source:"MFAPI (api.mfapi.in)",lastUpdated:new Date().toISOString(),sampleSize:pool.length    },{
       headers:{ "Cache-Control":"public,max-age=60,s-maxage=300,stale-while-revalidate=900"}
     });
   }catch(error){

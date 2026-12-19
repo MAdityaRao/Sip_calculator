@@ -6,6 +6,7 @@ import {NumericInput} from "@/components/numeric-input";
 import {subtractUtcMonths} from "@/lib/dates";
 import {formatCompactINR,formatINR} from "@/lib/format";
 import {projectFromHistoricalNav} from "@/lib/projections";
+import type {CategoryAverage} from "@/lib/types";
 
 type Observation={date:string;nav:number};
 type FundData={
@@ -17,10 +18,13 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
   const [loading,setLoading]=useState(true); const [error,setError]=useState(""); const [range,setRange]=useState("3Y");
   const [investmentType,setInvestmentType]=useState<"SIP"|"Lumpsum">("SIP"); const [amount,setAmount]=useState(5000); const [years,setYears]=useState(5);
   const [loadAttempt,setLoadAttempt]=useState(0);
+  const [categoryAverage,setCategoryAverage]=useState<CategoryAverage|null>(null);
+  const [categoryAverageStatus,setCategoryAverageStatus]=useState<"loading"|"ready"|"unavailable"|"error">("loading");
+  const [categoryAverageMessage,setCategoryAverageMessage]=useState("");
   useEffect(()=>{
     const controller=new AbortController();
     const timer=setTimeout(()=>{
-      setLoading(true);setError("");
+      setLoading(true);setError("");setCategoryAverage(null);setCategoryAverageStatus("loading");setCategoryAverageMessage("");
       fetch(`/api/mutual-funds/${schemeCode}`,{signal:controller.signal}).then(async response=>{
         const fundData=await response.json();
         if(controller.signal.aborted)return;
@@ -28,6 +32,31 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
         if(typeof fundData.schemeName!=="string"||!Array.isArray(fundData.observations))throw new Error("The fund provider returned incomplete data");
         setFund(fundData as FundData);
         setHistory(fundData.observations as Observation[]);
+        const categoryPath:Record<string,string>={SMALL:"small",MID:"mid",LARGE:"large",FLEXI:"flexi","NIFTY 50":"nifty"};
+        const category=typeof fundData.category==="string"?categoryPath[fundData.category]:undefined;
+        if(!category){
+          setCategoryAverageStatus("unavailable");
+          setCategoryAverageMessage("A category average is unavailable for this scheme classification.");
+          return;
+        }
+        void fetch(`/api/mutual-funds?category=${category}`,{signal:controller.signal}).then(async categoryResponse=>{
+          const categoryData=await categoryResponse.json();
+          if(controller.signal.aborted)return;
+          if(!categoryResponse.ok)throw new Error(categoryData.error||"Unable to load the category average");
+          const average=categoryData.categoryAverage;
+          if(average&&typeof average.annualizedReturn==="number"&&Number.isFinite(average.annualizedReturn)&&Number.isInteger(average.lookbackYears)&&average.lookbackYears>0&&Number.isInteger(average.fundCount)&&average.fundCount>=3){
+            setCategoryAverage(average as CategoryAverage);
+            setCategoryAverageStatus("ready");
+          }else{
+            setCategoryAverageStatus("unavailable");
+            setCategoryAverageMessage("Fewer than three sampled category funds have valid 5-year NAV returns.");
+          }
+        }).catch(categoryError=>{
+          if(!controller.signal.aborted){
+            setCategoryAverageStatus("error");
+            setCategoryAverageMessage(categoryError instanceof Error?categoryError.message:"Unable to load the category average");
+          }
+        });
       }).catch(error=>{
         if(!controller.signal.aborted)setError(error instanceof Error?error.message:"Unable to load mutual fund details");
       }).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
@@ -40,7 +69,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     if(filtered.length<=maxPoints)return filtered;
     return Array.from({length:maxPoints},(_,index)=>filtered[Math.round(index*(filtered.length-1)/(maxPoints-1))]);
   },[filtered]);
-  const projection=useMemo(()=>projectFromHistoricalNav(history,amount,years,investmentType),[history,amount,years,investmentType]);
+  const projection=useMemo(()=>projectFromHistoricalNav(history,amount,years,investmentType,categoryAverage?.annualizedReturn??null),[history,amount,years,investmentType,categoryAverage]);
   if(loading)return <main className="shell fund-page"><div className="card loading-card" role="status">Loading fund history…</div></main>;
   if(error)return <main className="shell fund-page"><div className="card error-card" role="alert"><p>{error}</p><button className="btn" onClick={()=>{setLoading(true);setLoadAttempt(attempt=>attempt+1);}}>Try again</button></div></main>;
   if(!fund)return <main className="shell fund-page"><div className="card error-card" role="alert">Fund details are unavailable.</div></main>;
@@ -60,14 +89,17 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     <section className="cagr-grid">{[["1Y",f.oneYear],["3Y",f.threeYear],["5Y",f.fiveYear],["10Y",f.tenYear]].map(([label,value])=><div className="card cagr-card" key={String(label)}><div className="muted" style={{fontSize:12}}>{label} CAGR</div><strong style={{fontSize:20}}>{typeof value==="number"?`${value.toFixed(2)}%`:"N/A"}</strong></div>)}</section>
     <section className="card scenario-card">
       <h2 style={{marginTop:0}}>Estimated future value</h2>
-      <p className="muted" style={{fontSize:13}}>The base case replays the fund’s monthly NAV changes. Minimum and maximum scenarios adjust the historical return rate by 40%, while preserving its monthly pattern. These are illustrations, not forecasts.</p>
+      <p className="muted" style={{fontSize:13}}>Minimum and base cases use this fund’s available monthly NAV pattern. The category case compounds the mean 5-year CAGR of recently updated funds in the same category at a steady monthly rate. These are illustrations, not forecasts.</p>
+      {categoryAverage&&<p className="muted" style={{fontSize:12}}>{f.category} category average: {categoryAverage.annualizedReturn.toFixed(2)}% annualized across {categoryAverage.fundCount} sampled funds with {categoryAverage.lookbackYears}-year NAV history.</p>}
+      {categoryAverageStatus==="loading"&&<p className="muted" role="status" style={{fontSize:12}}>Loading the category’s 5-year average…</p>}
+      {(categoryAverageStatus==="unavailable"||categoryAverageStatus==="error")&&<p className="muted" role="status" style={{fontSize:12}}>{categoryAverageMessage} Minimum and base cases remain available.</p>}
       <div className="sim-controls">
         <div className="sim-type-toggle" role="group" aria-label="Investment type"><button className={investmentType==="SIP"?"btn btn-primary":"btn"} aria-pressed={investmentType==="SIP"} onClick={()=>setInvestmentType("SIP")}>SIP</button><button className={investmentType==="Lumpsum"?"btn btn-primary":"btn"} aria-pressed={investmentType==="Lumpsum"} onClick={()=>setInvestmentType("Lumpsum")}>Lumpsum</button></div>
         <label className="sim-input"><span className="muted" style={{fontSize:12}}>Amount</span><NumericInput id="projection-amount" label="Projection amount" value={amount} min={500} max={100000000} onChange={setAmount}/></label>
         <label className="sim-input"><span className="muted" style={{fontSize:12}}>Duration (years)</span><NumericInput id="projection-years" label="Projection duration in years" value={years} min={1} max={40} integer onChange={setYears}/></label>
       </div>
       {(staleNav||navAgeUnknown)&&<p className="stale-data" role="note">{staleNav?`The latest NAV is ${navAgeDays} days old; verify current fund data before using these scenarios.`:"The latest NAV date could not be verified; check the source data before using these scenarios."}</p>}
-      {projection&&<p className="muted" style={{fontSize:12}}>{projection.coversRequestedHistory?`Projection repeats the most recent ${projection.historyYears.toFixed(1)} years of monthly NAV movements (${projection.historyStart} to ${projection.historyEnd}).`:`Only ${projection.historyYears.toFixed(1)} years of NAV history are available (${projection.historyStart} to ${projection.historyEnd}); the projection repeats those monthly movements to fill ${years} years.`} Reference annualized return: {projection.referenceRate.toFixed(2)}%.</p>}
+      {projection&&<p className="muted" style={{fontSize:12}}>{projection.coversRequestedHistory?`Fund-based cases use the most recent ${projection.historyYears.toFixed(1)} years of monthly NAV movements (${projection.historyStart} to ${projection.historyEnd}).`:`Only ${projection.historyYears.toFixed(1)} years of NAV history are available (${projection.historyStart} to ${projection.historyEnd}); fund-based cases repeat those movements to fill ${years} years.`} Fund reference return: {projection.referenceRate.toFixed(2)}% annualized.</p>}
       {scenarios.length===0
         ?<p className="muted">Scenarios are unavailable because this fund needs at least two valid NAV observations.</p>
         :<>
@@ -75,7 +107,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
           <div style={{marginTop:24}}>
             <div className="chart-heading" style={{marginBottom:8}}>
               <strong>Projected value over time</strong>
-              <span className="muted" style={{fontSize:12}}>Repeats the historical monthly NAV movements</span>
+              <span className="muted" style={{fontSize:12}}>{categoryAverage?"Category average uses the sampled 5-year mean return.":"Fund-based cases replay monthly NAV movements."}</span>
             </div>
             <div className="chart-frame" style={{height:300}}>
               <ResponsiveContainer width="100%" height="100%">
@@ -86,7 +118,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
                   <Tooltip labelFormatter={value=>`Year ${Number(value).toFixed(1)}`} formatter={(value,name)=>[formatINR(Number(value)),String(name)]} contentStyle={{backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6}} itemStyle={{color:"var(--text)"}}/>
                   <Legend/>
                   <Line type="linear" dataKey="invested" name="Total invested" stroke="#92998e" strokeWidth={2} dot={false}/>
-                  {scenarios.map((scenario,index)=><Line key={scenario.key} type="linear" dataKey={scenario.key} name={scenario.label} stroke={["#728073","var(--accent)","#b58b3d"][index]} strokeWidth={index===1?2.5:2} dot={false}/>)}
+                  {scenarios.map(scenario=><Line key={scenario.key} type="linear" dataKey={scenario.key} name={scenario.label} stroke={scenario.key==="minimum"?"#728073":scenario.key==="base"?"var(--accent)":"#b58b3d"} strokeWidth={scenario.key==="base"?2.5:2} dot={false}/>)}
                 </LineChart>
               </ResponsiveContainer>
             </div>
