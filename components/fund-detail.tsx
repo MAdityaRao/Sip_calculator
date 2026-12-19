@@ -117,7 +117,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
                   <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3"/>
                   <XAxis dataKey="year" type="number" domain={[0,years]} tickCount={Math.min(6,years+1)} stroke="#737a70" tickFormatter={value=>value===0?"Now":`Year ${Math.round(Number(value))}`}/>
                   <YAxis stroke="#737a70" domain={[0,"auto"]} tickFormatter={formatCompactINR} width={82}/>
-                  <Tooltip labelFormatter={value=>`Year ${Number(value).toFixed(1)}`} formatter={(value,name)=>[formatINR(Number(value)),String(name)]} contentStyle={{backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6}} itemStyle={{color:"var(--text)"}}/>
+                  <Tooltip labelFormatter={value=>`Year ${Number(value).toFixed(1)}`} formatter={(value,name)=>[formatINR(Number(value)),String(name)]} reverseDirection={{x:true,y:false}} wrapperStyle={{maxWidth:"min(280px, calc(100vw - 40px))"}} contentStyle={{maxWidth:"min(280px, calc(100vw - 40px))",backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6,whiteSpace:"normal",overflowWrap:"anywhere",fontSize:13}} itemStyle={{color:"var(--text)",fontSize:12,whiteSpace:"normal",overflowWrap:"anywhere"}}/>
                   <Legend/>
                   <Line type="linear" dataKey="invested" name="Total invested" stroke="#92998e" strokeWidth={2} dot={false}/>
                   {scenarios.map(scenario=><Line key={scenario.key} type="linear" dataKey={scenario.key} name={scenario.label} stroke={scenario.key==="minimum"?"#728073":scenario.key==="base"?"var(--accent)":"#b58b3d"} strokeWidth={scenario.key==="base"?2.5:2} dot={false}/>)}
