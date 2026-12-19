@@ -39,14 +39,14 @@ export async function GET(request:NextRequest){
           growth:/growth/i.test(f.schemeName)
         })),
         total:matches.length,page,pageSize,source:"MFAPI scheme directory (api.mfapi.in)"
-      },{headers:{"Cache-Control":"public,max-age=300,stale-while-revalidate=900"}});
+      },{headers:{"Cache-Control":"public,max-age=300,s-maxage=3600,stale-while-revalidate=86400"}});
     }
     const eligible=list.filter(f=>!category||classifyCategory(f.schemeName)?.toUpperCase().startsWith(category));
     const directGrowth=eligible.filter(f=>/direct/i.test(f.schemeName)&&/growth/i.test(f.schemeName));
-    const pool=sampleEvenly(directGrowth.length?directGrowth:eligible,60);
+    const pool=sampleEvenly(directGrowth.length?directGrowth:eligible,40);
     const ranked:(MutualFundSummary|null)[]=[];
-    for(let offset=0;offset<pool.length;offset+=8){
-      const batch=await Promise.all(pool.slice(offset,offset+8).map(async f=>{
+    for(let offset=0;offset<pool.length;offset+=20){
+      const batch=await Promise.all(pool.slice(offset,offset+20).map(async f=>{
         try{
           const history=await getSchemeHistory(f.schemeCode);
           const latest=history.observations.at(-1)||null;
@@ -83,7 +83,7 @@ export async function GET(request:NextRequest){
       unknownAgeCount?`${unknownAgeCount} schemes without a verifiable NAV date were excluded from rankings.`:""
     ].filter(Boolean);
     return NextResponse.json({funds:fresh.slice(0,10),warning:warnings.join(" ")||undefined,source:"MFAPI (api.mfapi.in)",lastUpdated:new Date().toISOString(),sampleSize:pool.length    },{
-      headers:{ "Cache-Control":"public,max-age=60,stale-while-revalidate=300"}
+      headers:{ "Cache-Control":"public,max-age=60,s-maxage=300,stale-while-revalidate=900"}
     });
   }catch(error){
     return NextResponse.json({funds:[],source:"MFAPI",error:error instanceof Error?error.message:"Unable to retrieve fund data"},{status:502});

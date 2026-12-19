@@ -1,39 +1,50 @@
 "use client";
 
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import Link from "next/link";
 import type {MutualFundSummary} from "@/lib/types";
 
 const categories=[["small","Small Cap"],["mid","Mid Cap"],["large","Large Cap"],["flexi","Flexi Cap"],["nifty","Nifty 50"]];
 const normalizeCategory=(value?:string)=>value&&categories.some(([key])=>key===value)?value:"small";
 type DirectoryFund={schemeCode:number;schemeName:string;amc:string|null;category:string|null;direct:boolean;growth:boolean};
+type RankingCacheEntry={funds:MutualFundSummary[];warning:string;expiresAt:number};
 
-export default function MutualFundExplorer({initialCategory}:{initialCategory?:string}){
+export default function MutualFundExplorer({initialCategory,initialSearchMode=false}:{initialCategory?:string;initialSearchMode?:boolean}){
   const [category,setCategory]=useState(normalizeCategory(initialCategory)); const [funds,setFunds]=useState<MutualFundSummary[]>([]);
+  const rankingCache=useRef(new Map<string,RankingCacheEntry>());
   const [loading,setLoading]=useState(true); const [error,setError]=useState("");
   const [warning,setWarning]=useState("");
   const [rankingAttempt,setRankingAttempt]=useState(0);
+  const [searchMode,setSearchMode]=useState(initialSearchMode);
   const [search,setSearch]=useState(""); const [sort,setSort]=useState("three");
   const [directoryFunds,setDirectoryFunds]=useState<DirectoryFund[]>([]);
   const [searchLoading,setSearchLoading]=useState(false);const [searchError,setSearchError]=useState("");const [searchAttempt,setSearchAttempt]=useState(0);
   const [searchTotal,setSearchTotal]=useState(0);const [searchPage,setSearchPage]=useState(1);
   useEffect(()=>{
+    if(searchMode||search.trim())return;
     const controller=new AbortController();
     const timer=setTimeout(()=>{
+      const cached=rankingCache.current.get(category);
+      if(cached&&cached.expiresAt>Date.now()){
+        setFunds(cached.funds);setWarning(cached.warning);setError("");setLoading(false);
+        return;
+      }
       setLoading(true);setError("");setWarning("");
-      fetch(`/api/mutual-funds?category=${category}`,{signal:controller.signal,cache:"no-store"}).then(async response=>{
+      fetch(`/api/mutual-funds?category=${category}`,{signal:controller.signal}).then(async response=>{
         const data=await response.json();
         if(!response.ok)throw new Error(data.error||"Unable to load fund rankings");
         if(!Array.isArray(data.funds))throw new Error("The fund provider returned an invalid response");
         if(controller.signal.aborted)return;
+        const warning=typeof data.warning==="string"?data.warning:"";
+        rankingCache.current.set(category,{funds:data.funds,warning,expiresAt:Date.now()+60_000});
         setFunds(data.funds);
-        setWarning(typeof data.warning==="string"?data.warning:"");
+        setWarning(warning);
       }).catch(error=>{
         if(!controller.signal.aborted)setError(error instanceof Error?error.message:"Unable to load fund rankings");
       }).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     },0);
     return ()=>{clearTimeout(timer);controller.abort();};
-  },[category,rankingAttempt]);
+  },[category,rankingAttempt,search,searchMode]);
   useEffect(()=>{
     const query=search.trim();
     if(query.length<2)return;
@@ -54,25 +65,27 @@ export default function MutualFundExplorer({initialCategory}:{initialCategory?:s
     return ()=>{clearTimeout(timer);controller.abort();};
   },[search,searchPage,searchAttempt]);
   const searchTerm=search.trim();
-  const isSearching=searchTerm.length>0;
+  const isSearching=searchMode||searchTerm.length>0;
   const visible=useMemo(()=>funds.slice().sort((a,b)=>{
     if(sort==="one")return (b.oneYear??-Infinity)-(a.oneYear??-Infinity);
     if(sort==="three")return (b.threeYear??-Infinity)-(a.threeYear??-Infinity);
     if(sort==="five")return (b.fiveYear??-Infinity)-(a.fiveYear??-Infinity);
     return a.schemeName.localeCompare(b.schemeName);
   }),[funds,sort]);
+  const browseCategories=()=>{setSearch("");setSearchMode(false);setSearchPage(1);};
 
   return <main className="shell mf-page">
     <div className="mf-header">
       <div className="mf-page-intro"><div className="eyebrow">Take a closer look</div><h1>Explore mutual funds</h1><p className="muted">Compare available return history, check the latest NAV date, and open a scheme to see how its value has moved.</p></div>
       <label className="mf-search" htmlFor="fund-search">
         <span className="muted" style={{fontSize:12}}>Looking for a particular scheme?</span>
-        <input id="fund-search" className="input" type="search" placeholder="Search by fund name or fund house" value={search} onChange={e=>{setSearch(e.target.value);setSearchPage(1);}} />
+        <input id="fund-search" className="input" type="search" placeholder="Search by fund name or fund house" value={search} onChange={e=>{setSearch(e.target.value);setSearchMode(true);setSearchPage(1);}} />
       </label>
     </div>
-    {isSearching&&searchTerm.length<2?<div className="card" style={{padding:24}}>Enter at least 2 characters to search the complete scheme directory.</div>:isSearching?<section>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12}}>
+    {isSearching&&searchTerm.length<2?<div className="card search-prompt"><p>{searchTerm.length===0?"Search for a fund name or fund house to open its NAV history.":"Enter at least 2 characters to search the scheme directory."}</p><button className="btn" onClick={browseCategories}>Browse fund categories</button></div>:isSearching?<section>
+      <div className="search-results-heading">
         <span className="muted" style={{fontSize:13}}>{searchLoading?"Searching MFAPI scheme directory…":`${searchTotal.toLocaleString("en-IN")} matching schemes · page ${searchPage}`}</span>
+        <button className="btn" onClick={browseCategories}>Browse categories</button>
       </div>
       {searchError?<div className="card error-card" role="alert"><p>{searchError}</p><button className="btn" onClick={()=>setSearchAttempt(attempt=>attempt+1)}>Try again</button></div>:searchLoading?<div className="card loading-card" role="status">Searching all schemes…</div>:<div className="fund-list">
         {directoryFunds.map((fund,index)=><Link key={fund.schemeCode} className="card directory-result" href={`/mutual-funds/${fund.schemeCode}`}>

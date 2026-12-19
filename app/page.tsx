@@ -2,11 +2,11 @@ import Link from "next/link";
 
 export default function Home() {
   const categories = [
-    ["SMALL CAP", "Smaller companies, higher swings", "/mutual-funds?category=small"],
-    ["MID CAP", "A middle ground in company size", "/mutual-funds?category=mid"],
-    ["LARGE CAP", "Established, larger companies", "/mutual-funds?category=large"],
-    ["FLEXI CAP", "Managers can move across company sizes", "/mutual-funds?category=flexi"],
-    ["NIFTY 50", "Funds tracking India's leading index", "/mutual-funds?category=nifty"],
+    ["SMALL CAP", "Smaller listed companies", "/mutual-funds?category=small"],
+    ["MID CAP", "Mid-sized companies", "/mutual-funds?category=mid"],
+    ["LARGE CAP", "Larger, established companies", "/mutual-funds?category=large"],
+    ["FLEXI CAP", "Invests across market sizes", "/mutual-funds?category=flexi"],
+    ["NIFTY 50", "Funds linked to the Nifty 50", "/mutual-funds?category=nifty"],
   ];
 
   return (
@@ -14,9 +14,9 @@ export default function Home() {
       <section className="home-hero-grid">
         <div className="card home-hero">
           <div>
-            <div className="eyebrow accent">A practical research desk for Indian mutual funds</div>
-            <h1>Know what you’re investing in.</h1>
-            <p className="muted">Look up funds, explore their NAV history, and see how a few different investment assumptions change the numbers. No return is guaranteed, and past performance is only one part of the picture.</p>
+            <div className="eyebrow accent">Tools for Indian mutual fund investors</div>
+            <h1>The details matter.</h1>
+            <p className="muted">Compare a fund’s available NAV history and try a few investment amounts. Use the numbers to ask better questions—not to predict what comes next.</p>
           </div>
           <div className="home-actions">
             <Link className="btn btn-primary" href="/mutual-funds">Browse mutual funds</Link>
@@ -25,12 +25,12 @@ export default function Home() {
         </div>
         <aside className="card market-card">
           <div className="eyebrow">What’s on this desk</div>
-          <h2 className="market-title">Useful numbers, with context.</h2>
-          <p className="muted market-intro">Each tool answers a different question. Start with the one you have.</p>
+          <h2 className="market-title">Where would you like to start?</h2>
+          <p className="muted market-intro">Choose a task. You can go deeper when you’re ready.</p>
           <div className="market-list">
-            <div className="market-row"><div><strong>Fund explorer</strong><div className="muted">Find schemes and compare available returns</div></div><span className="market-arrow" aria-hidden="true">↗</span></div>
-            <div className="market-row"><div><strong>Calculators</strong><div className="muted">Model SIP, lump-sum and target amounts</div></div><span className="market-arrow" aria-hidden="true">↗</span></div>
-            <div className="market-row"><div><strong>NAV history</strong><div className="muted">See what historical prices can—and can’t—tell you</div></div><span className="market-arrow" aria-hidden="true">↗</span></div>
+            <Link className="market-row" href="/mutual-funds"><span><strong>Fund explorer</strong><span className="muted">Find schemes and compare available returns</span></span><span className="market-arrow" aria-hidden="true">↗</span></Link>
+            <Link className="market-row" href="/calculators"><span><strong>Calculators</strong><span className="muted">Model SIP, lump-sum and target amounts</span></span><span className="market-arrow" aria-hidden="true">↗</span></Link>
+            <Link className="market-row" href="/mutual-funds?mode=nav#fund-search"><span><strong>NAV history</strong><span className="muted">Find a scheme to inspect its historical NAV</span></span><span className="market-arrow" aria-hidden="true">↗</span></Link>
           </div>
         </aside>
       </section>

@@ -4,8 +4,8 @@ import {useMemo,useState} from "react";
 import {PieChart,Pie,Cell,ResponsiveContainer,AreaChart,Area,XAxis,YAxis,Tooltip,CartesianGrid,Legend} from "recharts";
 import {calculateSip,calculateLumpsum,calculateTarget,calculateNav} from "@/lib/calculators";
 import {NumericInput} from "@/components/numeric-input";
+import {formatCompactINR,formatINR} from "@/lib/format";
 
-const rupee=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n);
 type Kind="sip"|"lumpsum"|"target"|"nav";
 
 function Field({label,value,setValue,min,max,step,suffix="₹"}:{label:string;value:number;setValue:(v:number)=>void;min:number;max:number;step:number;suffix?:string}){
@@ -66,21 +66,21 @@ export function Calculator(){
           <button className="btn" onClick={reset}>Reset to defaults</button>
         </section>
         <section className="card calculator-panel chart-panel">
-          {kind==="target"&&<div style={{marginBottom:14}}><div className="muted" style={{fontSize:13}}>{targetMode==="sip"?"Required monthly SIP":"Required lumpsum"}</div><strong style={{fontSize:28,color:"#35c28b"}}>{rupee((result as ReturnType<typeof calculateTarget>).required)}</strong></div>}
-          {kind==="nav"&&<div style={{marginBottom:14}}><div className="muted" style={{fontSize:13}}>Units purchased</div><strong style={{fontSize:28,color:"#35c28b"}}>{(result as ReturnType<typeof calculateNav>).units.toLocaleString("en-IN",{maximumFractionDigits:3})}</strong></div>}
+          {kind==="target"&&<div style={{marginBottom:14}}><div className="muted" style={{fontSize:13}}>{targetMode==="sip"?"Required monthly SIP":"Required lumpsum"}</div><strong style={{fontSize:28,color:"var(--accent)"}}>{formatINR((result as ReturnType<typeof calculateTarget>).required)}</strong></div>}
+          {kind==="nav"&&<div style={{marginBottom:14}}><div className="muted" style={{fontSize:13}}>Units purchased</div><strong style={{fontSize:28,color:"var(--accent)"}}>{(result as ReturnType<typeof calculateNav>).units.toLocaleString("en-IN",{maximumFractionDigits:3})}</strong></div>}
           <div className="chart-frame" style={{height:220}}>
-            <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={pieKind} dataKey="value" innerRadius={58} outerRadius={82} paddingAngle={2}>{pieKind.map((item,i)=><Cell key={item.name} fill={item.name==="Loss"?"#ef6a6a":i===0?"#76828a":"#35c28b"}/>)}</Pie><Tooltip formatter={(v)=>rupee(Number(v))} contentStyle={{backgroundColor:"#101316",border:"1px solid #293137",borderRadius:8}} itemStyle={{color:"#f4f6f7"}}/><Legend verticalAlign="bottom" height={28} iconType="circle" wrapperStyle={{fontSize:12}}/></PieChart></ResponsiveContainer>
+            <ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={pieKind} dataKey="value" innerRadius={58} outerRadius={82} paddingAngle={2}>{pieKind.map((item,i)=><Cell key={item.name} fill={item.name==="Loss"?"#b44438":i===0?"#92998e":"var(--accent)"}/>)}</Pie><Tooltip formatter={(v)=>formatINR(Number(v))} contentStyle={{backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6}} itemStyle={{color:"var(--text)"}}/><Legend verticalAlign="bottom" height={28} iconType="circle" wrapperStyle={{fontSize:12}}/></PieChart></ResponsiveContainer>
           </div>
           <dl className="calculator-results">
-            <div className="calculator-result-row"><dt className="muted">{kind==="nav"?"Investment amount":"Invested amount"}</dt><dd>{rupee((result as {invested:number}).invested)}</dd></div>
-            <div className="calculator-result-row"><dt className="muted">Estimated profit</dt><dd className={(result as {profit:number}).profit>=0?"positive":"negative"}>{rupee((result as {profit:number}).profit)}</dd></div>
-            {"total" in result&&<div className="calculator-result-row"><dt className="muted">Total value</dt><dd style={{fontWeight:800}}>{rupee(result.total)}</dd></div>}
+            <div className="calculator-result-row"><dt className="muted">{kind==="nav"?"Investment amount":"Invested amount"}</dt><dd>{formatINR((result as {invested:number}).invested)}</dd></div>
+            <div className="calculator-result-row"><dt className="muted">Estimated profit</dt><dd className={(result as {profit:number}).profit>=0?"positive":"negative"}>{formatINR((result as {profit:number}).profit)}</dd></div>
+            {"total" in result&&<div className="calculator-result-row"><dt className="muted">Total value</dt><dd style={{fontWeight:800}}>{formatINR(result.total)}</dd></div>}
           </dl>
         </section>
       </div>
       {yearData.length>0&&<section className="card year-chart">
         <h3 style={{margin:"0 0 14px"}}>Year-wise growth</h3>
-        <div className="chart-frame" style={{height:"calc(100% - 34px)"}}><ResponsiveContainer width="100%" height="100%"><AreaChart data={yearData} margin={{top:8,right:12,left:8,bottom:0}}><defs><linearGradient id="growth" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#35c28b" stopOpacity={.35}/><stop offset="95%" stopColor="#35c28b" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#293137" strokeDasharray="3 3"/><XAxis dataKey="year" stroke="#69737a"/><YAxis stroke="#69737a" width={72} tickFormatter={v=>v>=10000000?`${(v/10000000).toFixed(1)}Cr`:v>=100000?`${(v/100000).toFixed(1)}L`:String(v)}/><Tooltip formatter={(v)=>rupee(Number(v))} contentStyle={{backgroundColor:"#101316",border:"1px solid #293137",borderRadius:8}} itemStyle={{color:"#f4f6f7"}}/><Area type="monotone" dataKey="value" stroke="#35c28b" fill="url(#growth)"/></AreaChart></ResponsiveContainer></div>
+        <div className="chart-frame" style={{height:"calc(100% - 34px)"}}><ResponsiveContainer width="100%" height="100%"><AreaChart data={yearData} margin={{top:8,right:12,left:8,bottom:0}}><defs><linearGradient id="growth" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--accent)" stopOpacity={.24}/><stop offset="95%" stopColor="var(--accent)" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3"/><XAxis dataKey="year" stroke="#737a70"/><YAxis stroke="#737a70" width={72} tickFormatter={formatCompactINR}/><Tooltip formatter={(v)=>formatINR(Number(v))} contentStyle={{backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6}} itemStyle={{color:"var(--text)"}}/><Area type="monotone" dataKey="value" stroke="var(--accent)" fill="url(#growth)"/></AreaChart></ResponsiveContainer></div>
       </section>}
     </main>
   );

@@ -13,7 +13,8 @@ export async function GET(_request:NextRequest,{params}:{params:Promise<{schemeC
       threeYear:calculateCagr(history.observations,3),fiveYear:calculateCagr(history.observations,5),
       tenYear:calculateCagr(history.observations,10),
       dataAvailability:{inceptionDate:history.observations[0]?.date||null,observations:history.observations.length},
+      observations:history.observations,
       source:"MFAPI (api.mfapi.in)",lastUpdated:new Date().toISOString()
-    });
+    },{headers:{"Cache-Control":"public,max-age=3600,s-maxage=3600,stale-while-revalidate=86400"}});
   }catch(error){return NextResponse.json({error:error instanceof Error?error.message:"Unable to retrieve fund"},{status:502});}
 }
