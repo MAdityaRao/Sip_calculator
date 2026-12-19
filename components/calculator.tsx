@@ -16,7 +16,7 @@ function Field({label,value,setValue,min,max,step,suffix="₹"}:{label:string;va
         <label htmlFor={inputId} className="calculator-field-label">{label}</label>
         <div className="calculator-number-wrap">
           {suffix==="₹"&&<span className="calculator-prefix" aria-hidden="true">₹</span>}
-          <NumericInput key={value} id={inputId} label={label} value={value} min={min} max={max} integer={step>=1} onChange={setValue}/>
+          <NumericInput id={inputId} label={label} value={value} min={min} max={max} integer={step>=1} onChange={setValue}/>
           {suffix!=="₹"&&<span className="calculator-suffix" aria-hidden="true">{suffix}</span>}
         </div>
       </div>
@@ -49,6 +49,11 @@ export function Calculator(){
 
   return (
     <main className="shell calculator-page">
+      <header className="page-intro">
+        <div className="eyebrow">Plan with a few clear assumptions</div>
+        <h1>Investment calculators</h1>
+        <p className="muted">Try different amounts, time periods and return assumptions. These are mathematical illustrations—not forecasts or promises.</p>
+      </header>
       <div className="calculator-tabs" role="group" aria-label="Calculator type">
         {(["sip","lumpsum","target","nav"] as Kind[]).map(k=><button key={k} className={kind===k?"btn btn-primary":"btn"} aria-pressed={kind===k} onClick={()=>setKind(k)}>{k==="nav"? "NAV":k[0].toUpperCase()+k.slice(1)}</button>)}
       </div>

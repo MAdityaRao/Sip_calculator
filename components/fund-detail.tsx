@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useState} from "react";
 import {XAxis,YAxis,Tooltip,ResponsiveContainer,AreaChart,Area,LineChart,Line,Legend,CartesianGrid} from "recharts";
 import {NumericInput} from "@/components/numeric-input";
+import {subtractUtcMonths} from "@/lib/dates";
 
 type Observation={date:string;nav:number};
 type FundData={
@@ -34,11 +35,11 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     },0);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[schemeCode,loadAttempt]);
-  const filtered=useMemo(()=>{if(!history.length)return[];const months=range==="1M"?1:range==="3M"?3:range==="6M"?6:range==="1Y"?12:range==="3Y"?36:range==="5Y"?60:range==="10Y"?120:0;if(!months)return history;const cutoff=new Date(history.at(-1)!.date);cutoff.setUTCMonth(cutoff.getUTCMonth()-months);return history.filter(o=>new Date(o.date)>=cutoff);},[history,range]);
+  const filtered=useMemo(()=>{if(!history.length)return[];const months=range==="1M"?1:range==="3M"?3:range==="6M"?6:range==="1Y"?12:range==="3Y"?36:range==="5Y"?60:range==="10Y"?120:0;if(!months)return history;const cutoff=subtractUtcMonths(new Date(history.at(-1)!.date),months);return history.filter(o=>new Date(o.date)>=cutoff);},[history,range]);
   const simulation=useMemo(()=>{
     if(!history.length)return null;
     const latest=history.at(-1)!;
-    const targetStart=new Date(latest.date);targetStart.setUTCFullYear(targetStart.getUTCFullYear()-years);
+    const targetStart=subtractUtcMonths(new Date(latest.date),years*12);
     const start=history.reduce((b,o)=>Math.abs(new Date(o.date).getTime()-targetStart.getTime())<Math.abs(new Date(b.date).getTime()-targetStart.getTime())?o:b,history[0]);
     const growth:{date:string;invested:number;value:number}[]=[];
 
@@ -51,7 +52,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
       return{invested:amount,value:units*latest.nav,profit:units*latest.nav-amount,percent:(units*latest.nav/amount-1)*100,cagr,elapsedYears:elapsed,contributionCount:1,growth};
     }
 
-    const startDate=new Date(latest.date);startDate.setUTCFullYear(startDate.getUTCFullYear()-years);
+    const startDate=subtractUtcMonths(new Date(latest.date),years*12);
     let units=0,contributions=0;
     const monthly=new Map<string,Observation>();
     history.filter(o=>new Date(o.date)>=startDate).forEach(o=>{monthly.set(`${new Date(o.date).getUTCFullYear()}-${String(new Date(o.date).getUTCMonth()+1).padStart(2,"0")}`,o);});
@@ -76,9 +77,10 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
   const growthData=simulation?.growth??[];
   const navAgeDays=f.navAgeDays;
   const staleNav=navAgeDays!==null&&navAgeDays>7;
+  const navAgeUnknown=f.navDate!==null&&navAgeDays===null;
   const projectedBase=typeof f.threeYear==="number"&&Number.isFinite(f.threeYear)?f.threeYear:typeof f.fiveYear==="number"&&Number.isFinite(f.fiveYear)?f.fiveYear:null;
   return <main className="shell fund-page">
-    <div className="fund-header"><div><div className="muted" style={{fontSize:13}}>SCHEME {schemeCode}</div><h1 className="fund-title">{f.schemeName}</h1><span className="muted">{f.amc||"AMC unavailable"} · {f.category||"Category unavailable"}</span></div><div className="card latest-nav"><div className="muted" style={{fontSize:12}}>Latest NAV · {f.navDate||"Date unavailable"}</div><strong style={{fontSize:24}}>₹{typeof f.latestNav==="number"?f.latestNav.toFixed(4):"N/A"}</strong>{staleNav&&<div className="stale-data" role="status">Data may be stale · {navAgeDays} days old</div>}</div></div>
+    <div className="fund-header"><div><div className="muted" style={{fontSize:13}}>SCHEME {schemeCode}</div><h1 className="fund-title">{f.schemeName}</h1><span className="muted">{f.amc||"AMC unavailable"} · {f.category||"Category unavailable"}</span></div><div className="card latest-nav"><div className="muted" style={{fontSize:12}}>Latest NAV · {f.navDate||"Date unavailable"}</div><strong style={{fontSize:24}}>₹{typeof f.latestNav==="number"?f.latestNav.toFixed(4):"N/A"}</strong>{(staleNav||navAgeUnknown)&&<div className="stale-data" role="status">{staleNav?`Data may be stale · ${navAgeDays} days old`:"NAV date could not be verified"}</div>}</div></div>
     <section className="card chart-card">
       <div className="chart-heading"><h2 style={{margin:0}}>Historical NAV</h2><div className="chart-range-tabs" role="group" aria-label="Historical NAV range">{["1M","3M","6M","1Y","3Y","5Y","10Y","ALL"].map(r=><button key={r} className={range===r?"btn btn-primary":"btn"} aria-pressed={range===r} onClick={()=>setRange(r)}>{r}</button>)}</div></div>
       {filtered.length>0?<div className="chart-frame nav-chart-frame"><ResponsiveContainer width="100%" height="100%"><AreaChart data={filtered} margin={{top:8,right:12,left:8,bottom:0}}><defs><linearGradient id="nav" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#35c28b" stopOpacity={.28}/><stop offset="95%" stopColor="#35c28b" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#293137" strokeDasharray="3 3"/><XAxis dataKey="date" stroke="#69737a" tickFormatter={v=>String(v).slice(0,7)} minTickGap={32}/><YAxis stroke="#69737a" domain={["auto","auto"]} width={64}/><Tooltip labelFormatter={v=>String(v)} formatter={v=>[Number(v).toFixed(4),"NAV"]} contentStyle={{backgroundColor:"#101316",border:"1px solid #293137",borderRadius:8}} itemStyle={{color:"#f4f6f7"}}/><Area type="monotone" dataKey="nav" stroke="#35c28b" fill="url(#nav)" dot={false}/></AreaChart></ResponsiveContainer></div>:<p className="muted empty-state">No NAV observations are available for this range.</p>}
@@ -143,7 +145,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
         const scenarioKey=(label:string)=>label==="Conservative"?"conservative":label==="Optimistic"?"optimistic":"base";
         const finalProjection=projectionData.at(-1)!;
         return <>
-          {staleNav&&<p className="stale-data" role="note">These scenarios use historical returns, and the latest NAV is {navAgeDays} days old.</p>}
+          {(staleNav||navAgeUnknown)&&<p className="stale-data" role="note">{staleNav?`These scenarios use historical returns, and the latest NAV is ${navAgeDays} days old.`:"The latest NAV date could not be verified, so check the source data before using these scenarios."}</p>}
           <div className="scenario-grid">{scenarios.map(([label,rate])=>{
             const projected=finalProjection[scenarioKey(String(label))];
             const invested=investmentType==="SIP"?amount*years*12:amount;

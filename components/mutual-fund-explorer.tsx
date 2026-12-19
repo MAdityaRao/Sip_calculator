@@ -64,10 +64,10 @@ export default function MutualFundExplorer({initialCategory}:{initialCategory?:s
 
   return <main className="shell mf-page">
     <div className="mf-header">
-      <div><div className="muted" style={{fontSize:13}}>ADVANCED MUTUAL FUND GUIDE</div><h1 style={{margin:"7px 0 0"}}>Fund research</h1></div>
+      <div className="mf-page-intro"><div className="eyebrow">Take a closer look</div><h1>Explore mutual funds</h1><p className="muted">Compare available return history, check the latest NAV date, and open a scheme to see how its value has moved.</p></div>
       <label className="mf-search" htmlFor="fund-search">
-        <span className="muted" style={{fontSize:12}}>Search all Indian mutual fund schemes</span>
-        <input id="fund-search" className="input" type="search" placeholder="Try a fund name, AMC, or category" value={search} onChange={e=>{setSearch(e.target.value);setSearchPage(1);}} />
+        <span className="muted" style={{fontSize:12}}>Looking for a particular scheme?</span>
+        <input id="fund-search" className="input" type="search" placeholder="Search by fund name or fund house" value={search} onChange={e=>{setSearch(e.target.value);setSearchPage(1);}} />
       </label>
     </div>
     {isSearching&&searchTerm.length<2?<div className="card" style={{padding:24}}>Enter at least 2 characters to search the complete scheme directory.</div>:isSearching?<section>
@@ -90,7 +90,7 @@ export default function MutualFundExplorer({initialCategory}:{initialCategory?:s
       <p className="muted" style={{fontSize:12,marginTop:12}}>Search runs across MFAPI’s full Indian mutual fund scheme directory, not just the category top 10. Results are paginated; open a scheme to load its historical NAV.</p>
     </section>:<>
     <div className="category-tabs" role="group" aria-label="Fund category">{categories.map(([key,label])=><button key={key} className={category===key?"btn btn-primary":"btn"} aria-pressed={category===key} onClick={()=>setCategory(key)}>{label}</button>)}</div>
-    <div className="mf-filter-row"><span className="muted" style={{fontSize:13}}>Ranked within the available MFAPI sample; this is not an exhaustive category ranking.</span><label htmlFor="fund-sort" className="sr-only">Sort funds</label><select id="fund-sort" className="input" value={sort} onChange={e=>setSort(e.target.value)}><option value="three">Highest 3Y CAGR</option><option value="one">Highest 1Y return</option><option value="five">Highest 5Y CAGR</option><option value="name">Scheme name</option></select></div>
+    <div className="mf-filter-row"><span className="muted" style={{fontSize:13}}>This is a sample of available schemes, not a complete market ranking. Past returns don’t show how much risk a fund took.</span><label htmlFor="fund-sort" className="sr-only">Sort funds</label><select id="fund-sort" className="input" value={sort} onChange={e=>setSort(e.target.value)}><option value="three">Highest 3Y CAGR</option><option value="one">Highest 1Y return</option><option value="five">Highest 5Y CAGR</option><option value="name">Scheme name</option></select></div>
     {loading?<div className="card loading-card" role="status">Loading NAV-backed fund rankings…</div>:error?<div className="card error-card" role="alert"><p>{error}</p><button className="btn" onClick={()=>setRankingAttempt(attempt=>attempt+1)}>Try again</button></div>:<div className="fund-list">
       {warning&&<div className="data-warning" role="status">{warning}</div>}
       {visible.map((fund,index)=>{

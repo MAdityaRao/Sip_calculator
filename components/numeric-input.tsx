@@ -1,6 +1,6 @@
 "use client";
 
-import {useState} from "react";
+import {useEffect,useRef,useState} from "react";
 
 type NumericInputProps={
   id:string;
@@ -16,17 +16,34 @@ const formatNumber=(value:number)=>new Intl.NumberFormat("en-IN",{maximumFractio
 
 export function NumericInput({id,label,value,min,max,integer=false,onChange}:NumericInputProps){
   const [draft,setDraft]=useState(formatNumber(value));
+  const isEditing=useRef(false);
+
+  useEffect(()=>{
+    if(!isEditing.current)setDraft(formatNumber(value));
+  },[value]);
+
+  const parseDraft=(input:string)=>{
+    const parsed=Number(input.replaceAll(",",""));
+    if(!Number.isFinite(parsed))return null;
+    const bounded=Math.min(max,Math.max(min,parsed));
+    return integer?Math.trunc(bounded):bounded;
+  };
 
   const commit=()=>{
-    const parsed=Number(draft.replaceAll(",",""));
-    if(!Number.isFinite(parsed)){
+    isEditing.current=false;
+    const next=parseDraft(draft);
+    if(next===null){
       setDraft(formatNumber(value));
       return;
     }
-    const bounded=Math.min(max,Math.max(min,parsed));
-    const next=integer?Math.trunc(bounded):bounded;
     onChange(next);
     setDraft(formatNumber(next));
+  };
+
+  const handleChange=(input:string)=>{
+    setDraft(input);
+    const next=parseDraft(input);
+    if(next!==null)onChange(next);
   };
 
   return <input
@@ -36,7 +53,8 @@ export function NumericInput({id,label,value,min,max,integer=false,onChange}:Num
     type="text"
     inputMode={integer?"numeric":"decimal"}
     value={draft}
-    onChange={event=>setDraft(event.target.value)}
+    onFocus={()=>{isEditing.current=true;}}
+    onChange={event=>handleChange(event.target.value)}
     onBlur={commit}
     onKeyDown={event=>{if(event.key==="Enter")event.currentTarget.blur();}}
   />;

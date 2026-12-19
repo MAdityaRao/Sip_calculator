@@ -1,24 +1,64 @@
 import Link from "next/link";
 
-export default function Home(){
-  const cards=[
-    ["SMALL CAP","Small-cap strategies","/mutual-funds?category=small"],["MID CAP","Mid-cap strategies","/mutual-funds?category=mid"],
-    ["LARGE CAP","Large-cap strategies","/mutual-funds?category=large"],["FLEXI CAP","Flexible allocation","/mutual-funds?category=flexi"],
-    ["NIFTY 50","Index fund research","/mutual-funds?category=nifty"]
+export default function Home() {
+  const categories = [
+    ["SMALL CAP", "Smaller companies, higher swings", "/mutual-funds?category=small"],
+    ["MID CAP", "A middle ground in company size", "/mutual-funds?category=mid"],
+    ["LARGE CAP", "Established, larger companies", "/mutual-funds?category=large"],
+    ["FLEXI CAP", "Managers can move across company sizes", "/mutual-funds?category=flexi"],
+    ["NIFTY 50", "Funds tracking India's leading index", "/mutual-funds?category=nifty"],
   ];
-  return <main className="shell home-page">
-    <section className="home-hero-grid">
-      <div className="card home-hero">
-        <div><div className="accent" style={{fontSize:13,fontWeight:700,letterSpacing:".08em"}}>INVESTMENT INTELLIGENCE</div><h1>Make decisions with real evidence.</h1><p className="muted">Research Indian mutual funds, backtest NAV-based investments, compare risk and returns, and calculate clear scenarios.</p></div>
-        <div className="home-actions"><Link className="btn btn-primary" href="/mutual-funds">Explore funds</Link><Link className="btn" href="/calculators">Open calculators</Link></div>
-      </div>
-      <div className="card market-card">
-        <h2 style={{marginTop:0}}>Research tools</h2><div className="muted" style={{fontSize:13}}>Data and calculations</div>
-        <div className="market-list">{[["MFAPI","Mutual-fund NAV source","External"],["Calculators","Instant local results","Ready"],["Historical data","NAV-based backtests","External"]].map(([a,b,c])=><div className="market-row" key={a}><div><strong>{a}</strong><div className="muted" style={{fontSize:12}}>{b}</div></div><span className={c==="Ready"?"positive":"muted"} style={{fontSize:12}}>{c}</span></div>)}</div>
-      </div>
-    </section>
-    <section style={{marginTop:34}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"end",marginBottom:14}}><div><div className="muted" style={{fontSize:13}}>ADVANCED GUIDE</div><h2 style={{margin:"6px 0"}}>Mutual fund categories</h2></div><Link className="muted" href="/mutual-funds">View all →</Link></div>
-      <div className="home-category-grid">{cards.map(([title,desc,href])=><Link key={title} className="card category-card" href={href}><strong>{title}</strong><span className="muted" style={{fontSize:13,marginTop:"auto"}}>{desc}</span></Link>)}</div>
-    </section>
-  </main>;
+
+  return (
+    <main className="shell home-page">
+      <section className="home-hero-grid">
+        <div className="card home-hero">
+          <div>
+            <div className="eyebrow accent">A practical research desk for Indian mutual funds</div>
+            <h1>Know what you’re investing in.</h1>
+            <p className="muted">Look up funds, explore their NAV history, and see how a few different investment assumptions change the numbers. No return is guaranteed, and past performance is only one part of the picture.</p>
+          </div>
+          <div className="home-actions">
+            <Link className="btn btn-primary" href="/mutual-funds">Browse mutual funds</Link>
+            <Link className="btn" href="/calculators">Try the calculators</Link>
+          </div>
+        </div>
+        <aside className="card market-card">
+          <div className="eyebrow">What’s on this desk</div>
+          <h2 className="market-title">Useful numbers, with context.</h2>
+          <p className="muted market-intro">Each tool answers a different question. Start with the one you have.</p>
+          <div className="market-list">
+            <div className="market-row"><div><strong>Fund explorer</strong><div className="muted">Find schemes and compare available returns</div></div><span className="market-arrow" aria-hidden="true">↗</span></div>
+            <div className="market-row"><div><strong>Calculators</strong><div className="muted">Model SIP, lump-sum and target amounts</div></div><span className="market-arrow" aria-hidden="true">↗</span></div>
+            <div className="market-row"><div><strong>NAV history</strong><div className="muted">See what historical prices can—and can’t—tell you</div></div><span className="market-arrow" aria-hidden="true">↗</span></div>
+          </div>
+        </aside>
+      </section>
+      <section className="home-section">
+        <div className="section-heading">
+          <div>
+            <div className="eyebrow">Explore by category</div>
+            <h2>Start with the kind of fund you’re curious about.</h2>
+          </div>
+          <Link className="text-link" href="/mutual-funds">See all funds <span aria-hidden="true">→</span></Link>
+        </div>
+        <p className="muted home-section-note">Categories describe broad investment styles, not a recommendation. The funds shown are a sample of available data.</p>
+        <div className="home-category-grid">
+          {categories.map(([title, description, href], index) => (
+            <Link key={title} className="card category-card" href={href}>
+              <span className="category-index">0{index + 1}</span>
+              <strong>{title}</strong>
+              <span className="muted category-description">{description}</span>
+              <span className="category-arrow" aria-hidden="true">↗</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+      <section className="home-note">
+        <span className="home-note-mark" aria-hidden="true">i</span>
+        <p><strong>A note on the numbers.</strong> Return history can help you ask better questions, but it can’t predict what comes next. Check the NAV date, read the scheme documents, and consider risk alongside returns.</p>
+        <Link className="text-link" href="/guide">How we calculate returns <span aria-hidden="true">→</span></Link>
+      </section>
+    </main>
+  );
 }

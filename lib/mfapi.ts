@@ -1,4 +1,6 @@
 import type {NavObservation} from "./types";
+import {subtractUtcMonths} from "./dates";
+export {calculateNavAgeDays} from "./dates";
 
 const BASE="https://api.mfapi.in";
 
@@ -97,16 +99,10 @@ export function normalizeDate(value:string){
   return Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==normalized?"":normalized;
 }
 
-export function calculateNavAgeDays(date:string|null){
-  if(!date)return null;
-  const timestamp=new Date(`${date}T00:00:00Z`).getTime();
-  return Number.isFinite(timestamp)?Math.max(0,Math.floor((Date.now()-timestamp)/86400000)):null;
-}
-
 export function calculateCagr(observations:NavObservation[],years:number){
   if(observations.length<2||!Number.isFinite(years)||years<=0) return null;
   const latest=observations[observations.length-1];
-  const target=new Date(latest.date); target.setUTCFullYear(target.getUTCFullYear()-years);
+  const target=subtractUtcMonths(new Date(latest.date),years*12);
   const start=observations.reduce((best,row)=>Math.abs(new Date(row.date).getTime()-target.getTime())<Math.abs(new Date(best.date).getTime()-target.getTime())?row:best,observations[0]);
   const actualYears=(new Date(latest.date).getTime()-new Date(start.date).getTime())/86400000/365.25;
   if(actualYears<years*0.85||start.nav<=0) return null;

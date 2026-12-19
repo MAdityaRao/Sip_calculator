@@ -74,11 +74,13 @@ export async function GET(request:NextRequest){
     };
     if(pool.length>0&&available.length===0)throw new Error("Unable to retrieve NAV history for the eligible fund sample");
     const fresh=available.filter(fund=>fund.navAgeDays!==null&&fund.navAgeDays<=7);
-    const staleCount=available.length-fresh.length;
+    const staleCount=available.filter(fund=>fund.navAgeDays!==null&&fund.navAgeDays>7).length;
+    const unknownAgeCount=available.filter(fund=>fund.navAgeDays===null).length;
     fresh.sort((a,b)=>score(b)-score(a)||a.schemeName.localeCompare(b.schemeName));
     const warnings=[
       unavailableCount?`NAV history could not be loaded for ${unavailableCount} of ${pool.length} sampled schemes.`:"",
-      staleCount?`${staleCount} schemes with NAV data older than 7 days were excluded from rankings.`:""
+      staleCount?`${staleCount} schemes with NAV data older than 7 days were excluded from rankings.`:"",
+      unknownAgeCount?`${unknownAgeCount} schemes without a verifiable NAV date were excluded from rankings.`:""
     ].filter(Boolean);
     return NextResponse.json({funds:fresh.slice(0,10),warning:warnings.join(" ")||undefined,source:"MFAPI (api.mfapi.in)",lastUpdated:new Date().toISOString(),sampleSize:pool.length    },{
       headers:{ "Cache-Control":"public,max-age=60,stale-while-revalidate=300"}
