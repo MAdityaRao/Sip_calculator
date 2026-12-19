@@ -139,6 +139,10 @@ main {
   padding-block: 38px calc(48px + env(safe-area-inset-bottom));
 }
 
+.calc[hidden] {
+  display: none;
+}
+
 h2 {
   margin-bottom: 16px;
   font-size: 1.2rem;

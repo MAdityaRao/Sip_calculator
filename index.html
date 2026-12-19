@@ -21,19 +21,19 @@
           <strong>InvestCalc</strong>
         </a>
         <div class="tabs" role="tablist" aria-label="Calculator type">
-          <button type="button" role="tab" data-tab="sip">SIP</button>
-          <button type="button" role="tab" data-tab="lumpsum">Lumpsum</button>
-          <button type="button" role="tab" data-tab="target">Target</button>
-          <button type="button" role="tab" data-tab="nav">NAV</button>
+          <button type="button" role="tab" id="tab-sip" data-tab="sip" aria-controls="sip" aria-selected="true" tabindex="0">SIP</button>
+          <button type="button" role="tab" id="tab-lumpsum" data-tab="lumpsum" aria-controls="lumpsum" aria-selected="false" tabindex="-1">Lumpsum</button>
+          <button type="button" role="tab" id="tab-target" data-tab="target" aria-controls="target" aria-selected="false" tabindex="-1">Target</button>
+          <button type="button" role="tab" id="tab-nav" data-tab="nav" aria-controls="nav" aria-selected="false" tabindex="-1">NAV</button>
         </div>
       </nav>
     </header>
 
     <main class="wrap">
-      <section id="sip" class="calc" data-type="sip" aria-label="SIP calculator"></section>
-      <section id="lumpsum" class="calc" data-type="lumpsum" aria-label="Lumpsum calculator"></section>
-      <section id="target" class="calc" data-type="target" aria-label="Target calculator"></section>
-      <section id="nav" class="calc" data-type="nav" aria-label="NAV calculator"></section>
+      <section id="sip" class="calc" data-type="sip" role="tabpanel" aria-labelledby="tab-sip"></section>
+      <section id="lumpsum" class="calc" data-type="lumpsum" role="tabpanel" aria-labelledby="tab-lumpsum" hidden></section>
+      <section id="target" class="calc" data-type="target" role="tabpanel" aria-labelledby="tab-target" hidden></section>
+      <section id="nav" class="calc" data-type="nav" role="tabpanel" aria-labelledby="tab-nav" hidden></section>
     </main>
   </body>
 </html>
