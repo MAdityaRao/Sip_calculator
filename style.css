@@ -113,7 +113,7 @@ nav {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(88px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -319,6 +319,21 @@ a:focus-visible {
   letter-spacing: -0.035em;
 }
 
+.metric-note {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.metric-note b {
+  color: var(--text);
+}
+
+.calc-intro {
+  margin: -8px 0 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .chart {
   position: relative;
   height: 270px;
@@ -445,7 +460,7 @@ dl div:last-child dd {
 
   .tabs {
     width: 100%;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .tabs button {
