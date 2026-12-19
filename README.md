@@ -1,42 +1,53 @@
-<<<<<<< HEAD
-# Sip_calculator
+# InvestScope
 
-Includes SIP and lumpsum growth calculators, a Target calculator that estimates the monthly SIP or one-time lumpsum needed to reach a chosen amount, and a NAV calculator that estimates units, expected value, and returns from an investment amount and current/expected NAV.
-=======
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+InvestScope is a Next.js investment research platform for Indian mutual funds. It provides investment calculators and live MFAPI-backed mutual fund research.
 
-## Getting Started
+## Features
 
-First, run the development server:
+- SIP, lumpsum, target, and NAV calculators
+- Interactive charts and synchronized inputs
+- MFAPI scheme search and historical NAV data
+- Sampled small-, mid-, large-, flexi-cap, and Nifty 50 fund rankings (not exhaustive market rankings)
+- Fund detail pages with NAV charts, CAGR, and NAV-based historical simulators
+- Conservative, base, and optimistic projection scenarios
+- Server-side API routes, validation, caching headers, retry logic, and timeouts
+
+## Architecture
+
+- `app/` - App Router pages and server API routes
+- `components/` - Interactive React components
+- `lib/calculators.ts` - Reusable investment calculations
+- `lib/mfapi.ts` - Market-data provider implementation
+- `lib/types.ts` - Shared financial data types
+
+## Setup
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `http://localhost:3000`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## API routes
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `GET /api/mutual-funds?category=small|mid|large|flexi|nifty`
+- `GET /api/mutual-funds/[schemeCode]`
+- `GET /api/mutual-funds/[schemeCode]/history`
 
-## Learn More
+## Data sources
 
-To learn more about Next.js, take a look at the following resources:
+Mutual fund scheme lists and historical NAV observations come from MFAPI (`https://api.mfapi.in/`). The category ranking evaluates a bounded sample of eligible schemes to limit provider load; it is not an exhaustive market ranking. NAV freshness varies by scheme and is shown on fund pages. AMFI remains a reference source for official verification. Expense ratio and AUM are not shown unless a verified source supplies them.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Verification
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm run lint
+npx tsc --noEmit
+npm run build
+npm start
+```
 
-## Deploy on Vercel
+## Risk disclaimer
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
->>>>>>> ff42287 (Initial commit from Create Next App)
+Mutual fund investments are subject to market risks. Historical performance is not a guarantee or reliable predictor of future returns. This application provides educational research and does not provide personalized regulated investment advice.

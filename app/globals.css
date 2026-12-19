@@ -1,26 +1,176 @@
 @import "tailwindcss";
+:root { color-scheme: dark; --accent: #35c28b; --accent-soft: #0e2a22; --line: #293137; --surface: #101316; --surface-raised: #15191d; --text: #f4f6f7; --muted: #9ba3aa; }
+* { box-sizing: border-box; }
+html { min-width: 320px; background: #080a0c; scroll-behavior: smooth; }
+body { min-width: 320px; min-height: 100vh; margin: 0; background: #080a0c; color: var(--text); font-family: Arial, Helvetica, sans-serif; line-height: 1.5; }
+button, input, select { font: inherit; }
+button { color: inherit; }
+a { color: inherit; text-decoration: none; }
+.shell { width: min(1180px, calc(100% - 40px)); margin: 0 auto; }
+.card { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+.loading-card, .error-card, .empty-state { padding:24px; }
+.error-card { border-color:#5d3434; }
+.data-warning, .stale-data { border:1px solid #665a31; border-radius:10px; padding:12px 14px; background:#211e13; color:#e4cf7b; font-size:13px; }
+.stale-data { margin-top:8px; padding:6px 9px; font-size:11px; }
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; border:1px solid var(--line); border-radius:10px; padding:0 14px; background:var(--surface-raised); color:var(--text); cursor:pointer; white-space:nowrap; transition:background-color .15s ease,border-color .15s ease,transform .15s ease; }
+.btn:hover:not(:disabled):not(.btn-primary) { border-color:#46525a; background:#1b2125; }
+.btn:active:not(:disabled) { transform:translateY(1px); }
+.btn:disabled { cursor:not-allowed; opacity:.45; }
+.btn-primary { border-color:#43d29c; background:#35c28b; color:#07110d; font-weight:700; }
+.btn-primary:hover:not(:disabled) { border-color:#43d29c; background:#43d29c; color:#07110d; }
+.input { width:100%; min-width:0; min-height:44px; border:1px solid var(--line); border-radius:10px; padding:0 12px; background:#0b0d0f; color:#fff; outline:none; }
+.input:focus-visible, .btn:focus-visible, a:focus-visible, input[type="range"]:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.input::placeholder { color:#737d84; }
+.range { width:100%; accent-color:var(--accent); cursor:pointer; }
+.positive { color:#35c28b; } .negative { color:#ef6a6a; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+.chart-frame { width:100%; min-width:0; min-height:0; }
+.empty-state { text-align:center; }
+.error-card, .loading-card { line-height:1.6; }
+.calculator-results dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+.calculator-results dt { min-width:0; }
+.nav-chart-frame, .projection-chart, .year-chart { min-width:0; }
+.fund-metrics, .sim-metrics, .scenario-grid, .cagr-grid { min-width:0; }
+.stale-data { line-height:1.45; }
+.stale-inline { color:#e4cf7b; }
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+.site-header { position:sticky; top:0; z-index:30; border-bottom:1px solid #20252b; background:rgba(8,10,12,.94); backdrop-filter:blur(12px); }
+.site-footer { margin-top:36px; border-top:1px solid #20252b; background:#0b0d0f; }
+.footer-content { padding:18px 0 24px; color:var(--muted); font-size:12px; }
+.footer-content p { margin:4px 0; }
+.site-nav { min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.site-brand { display:flex; align-items:center; gap:10px; font-weight:800; white-space:nowrap; }
+.brand-mark { width:36px; height:36px; display:grid; place-items:center; border-radius:50%; background:var(--accent); color:#08110d; }
+.nav-links { display:flex; align-items:center; gap:clamp(12px,2vw,24px); overflow-x:auto; font-size:14px; color:#b7bec4; scrollbar-width:none; }
+.nav-links::-webkit-scrollbar { display:none; }
+.nav-links a { padding:8px 0; white-space:nowrap; }
+.nav-links a:hover { color:var(--text); }
+
+.home-page { padding:46px 0 80px; }
+.home-hero-grid { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(280px,.7fr); gap:18px; }
+.home-hero { padding:34px; min-height:280px; display:flex; flex-direction:column; justify-content:space-between; }
+.home-hero h1 { font-size:clamp(36px,6vw,62px); line-height:1.02; margin:16px 0; letter-spacing:-.05em; }
+.home-hero p { max-width:620px; }
+.home-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:22px; }
+.market-card { padding:26px; }
+.market-list { display:grid; gap:14px; margin-top:24px; }
+.market-row { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid #20252b; padding-bottom:12px; }
+.home-category-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+.category-card { min-height:150px; padding:20px; display:flex; flex-direction:column; transition:border-color .15s ease,transform .15s ease; }
+.category-card:hover { border-color:#3b4b45; transform:translateY(-2px); }
+
+.calculator-page, .fund-page, .mf-page, .guide-page { padding:38px 0 70px; }
+.calculator-tabs, .target-tabs, .category-tabs { display:flex; gap:8px; margin-bottom:18px; overflow-x:auto; scrollbar-width:none; }
+.calculator-tabs::-webkit-scrollbar, .target-tabs::-webkit-scrollbar, .category-tabs::-webkit-scrollbar { display:none; }
+.calculator-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,.85fr); gap:18px; }
+.calculator-panel { padding:26px; }
+.calculator-field { margin-bottom:22px; }
+.calculator-field-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:8px; }
+.calculator-field-label { color:#cbd1d5; font-size:14px; }
+.calculator-number-wrap { display:flex; align-items:center; border:1px solid var(--line); border-radius:9px; overflow:hidden; background:#0b0d0f; }
+.calculator-number-wrap .input { width:120px; min-height:40px; border:0; border-radius:0; text-align:right; padding:0 8px; font-variant-numeric:tabular-nums; }
+.calculator-prefix, .calculator-suffix { color:var(--accent); }
+.calculator-prefix { padding:8px 4px 8px 10px; }
+.calculator-suffix { padding-right:10px; }
+.calculator-results { display:grid; gap:10px; }
+.calculator-result-row { display:flex; justify-content:space-between; gap:12px; }
+.chart-panel { min-width:0; }
+.chart-frame { min-width:0; }
+.year-chart { height:330px; margin-top:18px; padding:26px; }
+
+.mf-header { display:flex; justify-content:space-between; align-items:end; gap:16px; margin-bottom:20px; }
+.mf-search { display:grid; gap:5px; width:min(100%,380px); }
+.mf-filter-row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+.mf-filter-row select { width:190px; }
+.category-tabs { margin-bottom:18px; }
+.fund-list { display:grid; gap:10px; }
+.fund-result { display:grid; grid-template-columns:36px minmax(0,1.3fr) minmax(280px,1fr); align-items:center; gap:12px; padding:18px 20px; transition:border-color .15s ease; }
+.fund-result:hover, .directory-result:hover { border-color:#3b4b45; }
+.fund-name { min-width:0; }
+.fund-name strong { display:block; }
+.fund-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.fund-metric { min-width:0; }
+.directory-result { display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; gap:12px; padding:16px 20px; }
+.mf-pagination { display:flex; justify-content:center; align-items:center; gap:12px; margin-top:8px; }
+
+.fund-header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:16px; align-items:start; margin-bottom:18px; }
+.fund-title { min-width:0; overflow-wrap:anywhere; font-size:clamp(24px,4vw,38px); margin:8px 0; }
+.latest-nav { padding:14px 18px; text-align:right; white-space:nowrap; }
+.chart-card { padding:24px; }
+.chart-heading { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.chart-range-tabs { display:flex; gap:5px; overflow-x:auto; scrollbar-width:none; }
+.chart-range-tabs::-webkit-scrollbar { display:none; }
+.chart-range-tabs .btn { min-height:34px; padding:0 9px; }
+.nav-chart-frame { height:330px; margin-top:18px; }
+.cagr-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.cagr-card { padding:18px; }
+.simulator-card, .scenario-card { padding:24px; margin-top:18px; }
+.sim-controls { display:grid; grid-template-columns:minmax(0,1fr) minmax(160px,.7fr) minmax(160px,.7fr); gap:12px; align-items:end; margin:16px 0; }
+.sim-type-toggle { display:flex; gap:8px; align-self:end; }
+.sim-input { display:grid; gap:5px; }
+.sim-metrics { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.sim-metric { min-width:0; border-left:1px solid var(--line); padding-left:12px; overflow-wrap:anywhere; }
+.scenario-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.scenario-result { min-width:0; border:1px solid var(--line); border-radius:12px; padding:16px; }
+.scenario-result-value { display:block; font-size:20px; margin:5px 0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.projection-chart { height:300px; margin-top:22px; }
+
+.guide-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.guide-card { padding:24px; }
+
+@media (max-width: 960px) {
+  .home-hero-grid, .calculator-layout { grid-template-columns:1fr; }
+  .home-category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .fund-result { grid-template-columns:32px minmax(0,1fr); }
+  .fund-metrics { grid-column:2; }
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@media (max-width: 700px) {
+  .shell { width:min(1180px,calc(100% - 28px)); }
+  .site-nav { min-height:0; flex-direction:column; align-items:stretch; gap:6px; padding:10px 0 8px; }
+  .nav-links { margin:0; padding:0 0 4px; gap:20px; }
+  .home-page, .calculator-page, .fund-page, .mf-page, .guide-page { padding:26px 0 48px; }
+  .home-hero { padding:24px; min-height:0; }
+  .market-card { padding:22px; }
+  .home-category-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mf-header { align-items:stretch; flex-direction:column; }
+  .mf-search { width:100%; }
+  .mf-filter-row { align-items:stretch; flex-direction:column; }
+  .mf-filter-row select { width:100%; }
+  .fund-result { padding:15px; }
+  .fund-metrics { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .directory-result { grid-template-columns:28px minmax(0,1fr); padding:14px; }
+  .directory-result > :last-child { grid-column:2; }
+  .fund-header { grid-template-columns:1fr; }
+  .latest-nav { justify-self:start; text-align:left; }
+  .chart-card, .simulator-card, .scenario-card { padding:18px; }
+  .chart-heading { align-items:flex-start; flex-direction:column; }
+  .nav-chart-frame { height:280px; }
+  .cagr-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sim-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sim-type-toggle { grid-column:1 / -1; }
+  .sim-type-toggle .btn { flex:1; }
+  .sim-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:18px; }
+  .scenario-grid { gap:8px; }
+  .scenario-result { padding:10px; }
+  .scenario-result-value { font-size:14px; }
+  .scenario-rate { font-size:10px; overflow-wrap:anywhere; }
+  .projection-chart { height:270px; margin-left:-6px; }
+  .guide-grid { grid-template-columns:1fr; }
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+@media (max-width: 420px) {
+  .shell { width:calc(100% - 24px); }
+  .home-category-grid { gap:8px; }
+  .category-card { min-height:125px; padding:14px; }
+  .fund-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:10px; }
+  .directory-result { grid-template-columns:minmax(0,1fr); }
+  .directory-result > :first-child { display:none; }
+  .directory-result > :last-child { grid-column:1; }
+  .cagr-card { padding:14px; }
+  .scenario-result-value { font-size:13px; }
+  .chart-range-tabs { max-width:100%; }
 }
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior:auto !important; transition-duration:.01ms !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; }
 }
