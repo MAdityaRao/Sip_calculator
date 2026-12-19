@@ -60,13 +60,28 @@ export function projectFromHistoricalNav(
 
   const referenceRate=(Math.pow(latest.nav/start.nav,1/historyYears)-1)*100;
   if(!Number.isFinite(referenceRate))return null;
-  const spread=Math.max(2,Math.abs(referenceRate)*0.4);
-  const scenarios:ProjectionScenario[]=[
-    {key:"minimum",label:"Minimum",rate:clampRate(referenceRate-spread)},
-    {key:"base",label:"Base case",rate:clampRate(referenceRate)}
-  ];
-  if(typeof categoryAverageRate==="number"&&Number.isFinite(categoryAverageRate)){
-    scenarios.push({key:"categoryAverage",label:"Category average",rate:clampRate(categoryAverageRate)});
+  const coversRequestedHistory=new Date(monthlyHistory[0].date)<=requestedStart;
+  const usableCategoryRate=typeof categoryAverageRate==="number"&&Number.isFinite(categoryAverageRate)
+    ?clampRate(categoryAverageRate)
+    :null;
+  if(!coversRequestedHistory&&usableCategoryRate===null)return null;
+
+  const scenarios:ProjectionScenario[]=[];
+  if(coversRequestedHistory){
+    const spread=Math.max(2,Math.abs(referenceRate)*0.4);
+    scenarios.push(
+      {key:"minimum",label:"Minimum",rate:clampRate(referenceRate-spread)},
+      {key:"base",label:"Base case",rate:clampRate(referenceRate)}
+    );
+    if(usableCategoryRate!==null){
+      scenarios.push({key:"categoryAverage",label:"Category average",rate:usableCategoryRate});
+    }
+  }else if(usableCategoryRate!==null){
+    const categorySpread=Math.max(2,Math.abs(usableCategoryRate)*0.4);
+    scenarios.push(
+      {key:"minimum",label:"Minimum (category-based)",rate:clampRate(usableCategoryRate-categorySpread)},
+      {key:"categoryAverage",label:"Category average",rate:usableCategoryRate}
+    );
   }
 
   const states:Record<ProjectionKey,{nav:number;units:number}>={
@@ -95,7 +110,7 @@ export function projectFromHistoricalNav(
     scenarios.forEach(scenario=>{
       const state=states[scenario.key];
       if(investmentType==="SIP")state.units+=amount/state.nav;
-      if(scenario.key==="categoryAverage"){
+      if(scenario.key==="categoryAverage"||!coversRequestedHistory){
         state.nav*=Math.pow(1+scenario.rate/100,1/12);
       }else{
         const monthlyAdjustment=Math.exp((scenario.rate-referenceRate)/1200);
@@ -112,7 +127,7 @@ export function projectFromHistoricalNav(
     historyYears,
     historyStart:start.date,
     historyEnd:latest.date,
-    coversRequestedHistory:new Date(monthlyHistory[0].date)<=requestedStart,
+    coversRequestedHistory,
     invested:investmentType==="SIP"?amount*years*12:amount,
     scenarios,
     points
