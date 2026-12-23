@@ -6,6 +6,7 @@ import { Navbar } from "@/components/navbar";
 export const metadata: Metadata = {
   title: "InvestScope - Indian Investment Intelligence",
   description: "Mutual fund research and investment calculators.",
+  icons: { icon: "/investscope-mark.svg" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

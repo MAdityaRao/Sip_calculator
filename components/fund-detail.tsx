@@ -6,7 +6,10 @@ import {NumericInput} from "@/components/numeric-input";
 import {subtractUtcMonths} from "@/lib/dates";
 import {formatCompactINR,formatINR} from "@/lib/format";
 import {projectFromHistoricalNav} from "@/lib/projections";
+import type {ProjectionKey} from "@/lib/projections";
 import type {CategoryAverage} from "@/lib/types";
+import {estimateMutualFundTax} from "@/lib/tax";
+import type {MutualFundTaxEstimate,MutualFundTaxType} from "@/lib/tax";
 
 type Observation={date:string;nav:number};
 type FundData={
@@ -21,6 +24,8 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
   const [categoryAverage,setCategoryAverage]=useState<CategoryAverage|null>(null);
   const [categoryAverageStatus,setCategoryAverageStatus]=useState<"loading"|"ready"|"unavailable"|"error">("loading");
   const [categoryAverageMessage,setCategoryAverageMessage]=useState("");
+  const [taxType,setTaxType]=useState<MutualFundTaxType>("equity");
+  const [marginalTaxRate,setMarginalTaxRate]=useState(30);
   useEffect(()=>{
     const controller=new AbortController();
     const timer=setTimeout(()=>{
@@ -70,6 +75,20 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     return Array.from({length:maxPoints},(_,index)=>filtered[Math.round(index*(filtered.length-1)/(maxPoints-1))]);
   },[filtered]);
   const projection=useMemo(()=>projectFromHistoricalNav(history,amount,years,investmentType,categoryAverage),[history,amount,years,investmentType,categoryAverage]);
+  const scenarioTaxes=useMemo(()=>{
+    if(!projection)return new Map<ProjectionKey,MutualFundTaxEstimate>();
+    const finalProjection=projection.points.at(-1);
+    return new Map(projection.scenarios.map(scenario=>[
+      scenario.key,
+      estimateMutualFundTax(
+        projection.invested,
+        finalProjection?.[scenario.key]??0,
+        projection.taxLots[scenario.key]??[],
+        taxType,
+        marginalTaxRate
+      )
+    ] as const));
+  },[projection,taxType,marginalTaxRate]);
   if(loading)return <main className="shell fund-page"><div className="card loading-card" role="status">Loading fund history…</div></main>;
   if(error)return <main className="shell fund-page"><div className="card error-card" role="alert"><p>{error}</p><button className="btn" onClick={()=>{setLoading(true);setLoadAttempt(attempt=>attempt+1);}}>Try again</button></div></main>;
   if(!fund)return <main className="shell fund-page"><div className="card error-card" role="alert">Fund details are unavailable.</div></main>;
@@ -93,6 +112,11 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
       {categoryAverage&&<p className="muted" style={{fontSize:12}}>{f.category} category average: {categoryAverage.annualizedReturn.toFixed(2)}% annualized across {categoryAverage.fundCount} sampled funds; its graph uses {categoryAverage.monthlyReturns.length} months of shared NAV history, repeating that pattern only when needed to fill the projection period.</p>}
       {categoryAverageStatus==="loading"&&<p className="muted" role="status" style={{fontSize:12}}>Loading the category’s 5-year average…</p>}
       {(categoryAverageStatus==="unavailable"||categoryAverageStatus==="error")&&<p className="muted" role="status" style={{fontSize:12}}>{categoryAverageMessage} {projection?.coversRequestedHistory?"Fund-based cases remain available.":"Projections are withheld because the fund history does not cover this period."}</p>}
+      <div className="projection-tax-settings">
+        <label className="sim-input" htmlFor="projection-tax-type"><span className="muted" style={{fontSize:12}}>Tax category for estimate</span><select id="projection-tax-type" className="input" value={taxType} onChange={event=>setTaxType(event.target.value as MutualFundTaxType)}><option value="equity">Equity-oriented fund</option><option value="non-equity">Debt / other non-equity fund</option></select></label>
+        {taxType==="non-equity"&&<label className="sim-input" htmlFor="projection-tax-rate"><span className="muted" style={{fontSize:12}}>Assumed marginal tax rate (%)</span><NumericInput id="projection-tax-rate" label="Assumed marginal tax rate" value={marginalTaxRate} min={0} max={42} onChange={setMarginalTaxRate}/></label>}
+        <p className="muted">Equity estimate applies 20% short-term tax and 12.5% long-term tax above ₹1.25 lakh, plus 4% cess. Debt / other funds use the entered slab rate.</p>
+      </div>
       <div className="sim-controls">
         <div className="sim-type-toggle" role="group" aria-label="Investment type"><button className={investmentType==="SIP"?"btn btn-primary":"btn"} aria-pressed={investmentType==="SIP"} onClick={()=>setInvestmentType("SIP")}>SIP</button><button className={investmentType==="Lumpsum"?"btn btn-primary":"btn"} aria-pressed={investmentType==="Lumpsum"} onClick={()=>setInvestmentType("Lumpsum")}>Lumpsum</button></div>
         <label className="sim-input"><span className="muted" style={{fontSize:12}}>Amount</span><NumericInput id="projection-amount" label="Projection amount" value={amount} min={500} max={100000000} onChange={setAmount}/></label>
@@ -105,10 +129,13 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
         :scenarios.length===0
         ?<p className="muted">Scenarios are unavailable because this fund needs at least two valid NAV observations.</p>
         :<>
-          <div className="scenario-grid">{scenarios.map(({key,label,rate})=><div className="scenario-result" key={key}><div className="muted" style={{fontSize:12}}>{label}</div><strong className="scenario-result-value">{formatINR(finalProjection?.[key]??0)}</strong><span className="muted scenario-rate">Assumed rate {rate.toFixed(2)}% · Invested {formatINR(invested)}</span></div>)}</div>
+          <div className="scenario-grid">{scenarios.map(({key,label,rate})=>{
+            const tax=scenarioTaxes.get(key);
+            return <div className="scenario-result" key={key}><div className="muted" style={{fontSize:12}}>{label}</div><strong className="scenario-result-value">{formatINR(tax?.afterTaxValue??finalProjection?.[key]??0)}</strong><span className="muted scenario-rate">After estimated tax · gross {formatINR(finalProjection?.[key]??0)} · tax {formatINR(tax?.totalTax??0)}</span><span className="muted scenario-rate">Assumed rate {rate.toFixed(2)}% · Invested {formatINR(invested)}</span></div>;
+          })}</div>
           <div style={{marginTop:24}}>
             <div className="chart-heading" style={{marginBottom:8}}>
-              <strong>Projected value over time</strong>
+              <strong>Gross projected value (before tax)</strong>
               <span className="muted" style={{fontSize:12}}>{categoryAverage?"Category line replays the sampled category’s average monthly NAV pattern.":"Fund-based cases replay monthly NAV movements."}</span>
             </div>
             <div className="chart-frame" style={{height:300}}>

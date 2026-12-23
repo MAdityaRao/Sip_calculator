@@ -36,7 +36,7 @@ export default function MutualFundExplorer({initialCategory,initialSearchMode=fa
         if(!Array.isArray(data.funds))throw new Error("The fund provider returned an invalid response");
         if(controller.signal.aborted)return;
         const warning=typeof data.warning==="string"?data.warning:"";
-        rankingCache.current.set(category,{funds:data.funds,warning,expiresAt:Date.now()+60_000});
+        rankingCache.current.set(category,{funds:data.funds,warning,expiresAt:Date.now()+5*60_000});
         setFunds(data.funds);
         setWarning(warning);
       }).catch(error=>{

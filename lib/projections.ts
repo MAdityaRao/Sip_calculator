@@ -1,5 +1,6 @@
 import {subtractUtcMonths} from "./dates";
 import type {CategoryAverage} from "./types";
+import type {CapitalGainLot} from "./tax";
 
 export type NavObservation={date:string;nav:number};
 export type InvestmentType="SIP"|"Lumpsum";
@@ -21,6 +22,7 @@ export type HistoricalProjection={
   invested:number;
   scenarios:ProjectionScenario[];
   points:ProjectionPoint[];
+  taxLots:Partial<Record<ProjectionKey,CapitalGainLot[]>>;
 };
 
 const clampRate=(rate:number)=>Math.max(-99,Math.min(100,rate));
@@ -107,6 +109,16 @@ export function projectFromHistoricalNav(
     base:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0},
     categoryAverage:{nav:latest.nav,units:investmentType==="Lumpsum"?amount/latest.nav:0}
   };
+  const investmentLots:Record<ProjectionKey,{amount:number;units:number;holdingMonths:number}[]>={
+    minimum:[],
+    base:[],
+    categoryAverage:[]
+  };
+  if(investmentType==="Lumpsum"){
+    for(const scenario of scenarios){
+      investmentLots[scenario.key].push({amount,units:amount/latest.nav,holdingMonths:years*12});
+    }
+  }
   const points:ProjectionPoint[]=[{
     year:0,
     invested:investmentType==="SIP"?0:amount,
@@ -126,7 +138,11 @@ export function projectFromHistoricalNav(
 
     for(const scenario of scenarios){
       const state=states[scenario.key];
-      if(investmentType==="SIP")state.units+=amount/state.nav;
+      if(investmentType==="SIP"){
+        const units=amount/state.nav;
+        investmentLots[scenario.key].push({amount,units,holdingMonths:years*12-month+1});
+        state.units+=units;
+      }
       const returns=scenarioReturns[scenario.key];
       if(!returns?.length)return null;
       state.nav*=returns[(month-1)%returns.length];
@@ -134,6 +150,15 @@ export function projectFromHistoricalNav(
     }
 
     points.push(point);
+  }
+
+  const taxLots:Partial<Record<ProjectionKey,CapitalGainLot[]>>={};
+  for(const scenario of scenarios){
+    const finalNav=states[scenario.key].nav;
+    taxLots[scenario.key]=investmentLots[scenario.key].map(lot=>({
+      gain:lot.units*finalNav-lot.amount,
+      holdingMonths:lot.holdingMonths
+    }));
   }
 
   return{
@@ -144,7 +169,8 @@ export function projectFromHistoricalNav(
     coversRequestedHistory,
     invested:investmentType==="SIP"?amount*years*12:amount,
     scenarios,
-    points
+    points,
+    taxLots
   };
 }
 

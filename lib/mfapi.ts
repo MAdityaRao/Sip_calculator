@@ -10,11 +10,11 @@ class MfApiResponseError extends Error{
   }
 }
 
-async function fetchJson(url:string,retries=2):Promise<unknown>{
+async function fetchJson(url:string,retries=1,timeoutMs=10000):Promise<unknown>{
   let lastError:unknown;
   for(let attempt=0;attempt<=retries;attempt++){
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),15000);
+    const timer=setTimeout(()=>controller.abort(),timeoutMs);
     try{
       const response=await fetch(url,{signal:controller.signal,cache:"no-store"});
       if(!response.ok) throw new MfApiResponseError(response.status);
@@ -22,7 +22,7 @@ async function fetchJson(url:string,retries=2):Promise<unknown>{
     }catch(error){
       lastError=error;
       const nonRetryable=error instanceof MfApiResponseError&&error.status<500&&error.status!==429;
-      if(attempt<retries&&!nonRetryable)await new Promise(r=>setTimeout(r,500*(attempt+1)));
+      if(attempt<retries&&!nonRetryable)await new Promise(r=>setTimeout(r,300*(attempt+1)));
       else if(nonRetryable)break;
     }
     finally{clearTimeout(timer);}
@@ -61,13 +61,13 @@ const HISTORY_CACHE_LIMIT=100;
 const historyCache=new Map<number,{value:SchemeHistory;expiresAt:number}>();
 const historyRequests=new Map<number,Promise<SchemeHistory>>();
 
-export async function getSchemeHistory(code:number){
+export async function getSchemeHistory(code:number,requestOptions?:{retries?:number;timeoutMs?:number}){
   const cached=historyCache.get(code);
   if(cached&&cached.expiresAt>Date.now())return cached.value;
   if(cached)historyCache.delete(code);
   const inFlight=historyRequests.get(code);
   if(inFlight)return inFlight;
-  const request=fetchJson(`${BASE}/mf/${code}`).then(payload=>{
+  const request=fetchJson(`${BASE}/mf/${code}`,requestOptions?.retries,requestOptions?.timeoutMs).then(payload=>{
     if(!payload||typeof payload!=="object")throw new Error("MFAPI returned invalid NAV history");
     const response=payload as Record<string,unknown>;
     if(!Array.isArray(response.data))throw new Error("MFAPI returned invalid NAV observations");

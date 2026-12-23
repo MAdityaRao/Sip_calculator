@@ -29,7 +29,8 @@ export function calculateTarget(target:number,rate:number,years:number,mode:"sip
   const safeRate=Math.max(-100,Math.min(100,Number.isFinite(rate)?rate:0));
   const safeYears=Math.max(0,Math.min(100,Math.floor(Number.isFinite(years)?years:0)));
   if(mode==="lumpsum"){
-    const required=safeTarget/Math.pow(1+safeRate/100,safeYears);
+    const growthFactor=Math.pow(1+safeRate/100,safeYears);
+    const required=growthFactor>0?safeTarget/growthFactor:safeTarget===0?0:Infinity;
     return {required,invested:required,total:safeTarget,profit:safeTarget-required};
   }
   const months=safeYears*12, r=safeRate/1200;

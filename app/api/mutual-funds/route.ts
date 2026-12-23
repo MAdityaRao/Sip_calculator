@@ -8,6 +8,18 @@ function sampleEvenly<T>(items:T[],limit:number){
 }
 
 type RankedSample={summary:MutualFundSummary;monthlyReturns:Map<string,number>};
+type RankingPayload={
+  funds:MutualFundSummary[];
+  categoryAverage:ReturnType<typeof averageCategoryHistory>;
+  warning?:string;
+  source:string;
+  lastUpdated:string;
+  sampleSize:number;
+};
+
+const RANKING_CACHE_TTL=5*60*1000;
+const rankingCache=new Map<string,{payload:RankingPayload;expiresAt:number}>();
+const rankingHeaders={"Cache-Control":"public,max-age=300,s-maxage=300,stale-while-revalidate=1800"};
 
 function shiftMonth(monthKey:string,offset:number){
   const [year,month]=monthKey.split("-").map(Number);
@@ -66,6 +78,12 @@ export async function GET(request:NextRequest){
   if(search&&search.length>100)return NextResponse.json({error:"Search query is too long"},{status:400});
   const validCategories=["SMALL","MID","LARGE","FLEXI","NIFTY"];
   if(category&&!validCategories.includes(category))return NextResponse.json({error:"Invalid fund category"},{status:400});
+  const rankingKey=category||"ALL";
+  if(!search){
+    const cached=rankingCache.get(rankingKey);
+    if(cached&&cached.expiresAt>Date.now())return NextResponse.json(cached.payload,{headers:rankingHeaders});
+    if(cached)rankingCache.delete(rankingKey);
+  }
   try{
     const list=await getSchemeList();
     if(search){
@@ -92,12 +110,12 @@ export async function GET(request:NextRequest){
     }
     const eligible=list.filter(f=>!category||classifyCategory(f.schemeName)?.toUpperCase().startsWith(category));
     const directGrowth=eligible.filter(f=>/direct/i.test(f.schemeName)&&/growth/i.test(f.schemeName));
-    const pool=sampleEvenly(directGrowth.length?directGrowth:eligible,40);
+    const pool=sampleEvenly(directGrowth.length?directGrowth:eligible,20);
     const ranked:(RankedSample|null)[]=[];
     for(let offset=0;offset<pool.length;offset+=20){
       const batch=await Promise.all(pool.slice(offset,offset+20).map(async f=>{
         try{
-          const history=await getSchemeHistory(f.schemeCode);
+          const history=await getSchemeHistory(f.schemeCode,{retries:0,timeoutMs:8000});
           const latest=history.observations.at(-1)||null;
           const summary:MutualFundSummary={
             schemeCode:f.schemeCode,schemeName:f.schemeName,amc:inferAmc(f.schemeName),
@@ -142,9 +160,20 @@ export async function GET(request:NextRequest){
       staleCount?`${staleCount} schemes with NAV data older than 7 days were excluded from rankings.`:"",
       unknownAgeCount?`${unknownAgeCount} schemes without a verifiable NAV date were excluded from rankings.`:""
     ].filter(Boolean);
-    return NextResponse.json({funds:fresh.slice(0,10).map(({summary})=>summary),categoryAverage,warning:warnings.join(" ")||undefined,source:"MFAPI (api.mfapi.in)",lastUpdated:new Date().toISOString(),sampleSize:pool.length    },{
-      headers:{ "Cache-Control":"public,max-age=60,s-maxage=300,stale-while-revalidate=900"}
-    });
+    const payload:RankingPayload={
+      funds:fresh.slice(0,10).map(({summary})=>summary),
+      categoryAverage,
+      warning:warnings.join(" ")||undefined,
+      source:"MFAPI (api.mfapi.in)",
+      lastUpdated:new Date().toISOString(),
+      sampleSize:pool.length
+    };
+    rankingCache.set(rankingKey,{payload,expiresAt:Date.now()+RANKING_CACHE_TTL});
+    if(rankingCache.size>6){
+      const oldestKey=rankingCache.keys().next().value;
+      if(oldestKey)rankingCache.delete(oldestKey);
+    }
+    return NextResponse.json(payload,{headers:rankingHeaders});
   }catch(error){
     return NextResponse.json({funds:[],source:"MFAPI",error:error instanceof Error?error.message:"Unable to retrieve fund data"},{status:502});
   }

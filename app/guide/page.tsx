@@ -17,7 +17,13 @@ export default function Page() {
           <h2>How returns are calculated</h2>
           <p className="muted">CAGR describes the annualized change between two NAV observations. We use the observation closest to the requested start date:</p>
           <code className="formula">(Ending NAV / Starting NAV)^(1 / Years) - 1</code>
-          <p className="muted">In the historical SIP simulator, each monthly installment uses that month’s last available NAV observation. The final value uses the latest available NAV.</p>
+          <p className="muted">In the historical SIP simulator, each monthly installment uses that month’s last available NAV observation. The calculator models SIP contributions at the start of each month; the final value uses the latest available NAV.</p>
+        </section>
+        <section className="card guide-card">
+          <h2>How the tax estimate works</h2>
+          <p className="muted">For equity-oriented funds (generally at least 65% in domestic equity), each SIP instalment is treated as a separate holding: units held for 12 months or less use the 20% short-term rate; units held longer use the 12.5% long-term rate, with the ₹1.25 lakh annual exemption applied once. A 4% health and education cess is added. The equity estimate assumes no other Section 112A gains have used that exemption.</p>
+          <p className="muted">For debt and other non-equity funds, the calculator uses the marginal rate you enter for all gains. This is a conservative simplification: tax treatment depends on the fund, acquisition date, holding period and applicable law, and some debt-fund gains are taxed at slab rates regardless of holding period. Surcharge, loss set-offs and personal tax circumstances are not modelled.</p>
+          <p className="muted">These are estimates, not tax advice. Check current rules and your fund’s classification with the <a className="text-link" href="https://www.incometax.gov.in/iec/foportal/help/individual/return-applicable-1" target="_blank" rel="noreferrer">Income Tax Department</a> before redeeming.</p>
         </section>
         <section className="card guide-card">
           <h2>Returns aren’t the whole story</h2>
