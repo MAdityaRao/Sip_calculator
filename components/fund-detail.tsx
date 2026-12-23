@@ -8,8 +8,8 @@ import {formatCompactINR,formatINR} from "@/lib/format";
 import {projectFromHistoricalNav} from "@/lib/projections";
 import type {ProjectionKey} from "@/lib/projections";
 import type {CategoryAverage} from "@/lib/types";
-import {estimateMutualFundTax} from "@/lib/tax";
-import type {MutualFundTaxEstimate,MutualFundTaxType} from "@/lib/tax";
+import {estimateMutualFundTax,resolveMutualFundTaxProfile} from "@/lib/tax";
+import type {MutualFundTaxEstimate} from "@/lib/tax";
 
 type Observation={date:string;nav:number};
 type FundData={
@@ -24,7 +24,6 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
   const [categoryAverage,setCategoryAverage]=useState<CategoryAverage|null>(null);
   const [categoryAverageStatus,setCategoryAverageStatus]=useState<"loading"|"ready"|"unavailable"|"error">("loading");
   const [categoryAverageMessage,setCategoryAverageMessage]=useState("");
-  const [taxType,setTaxType]=useState<MutualFundTaxType>("equity");
   const [marginalTaxRate,setMarginalTaxRate]=useState(30);
   useEffect(()=>{
     const controller=new AbortController();
@@ -75,20 +74,23 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     return Array.from({length:maxPoints},(_,index)=>filtered[Math.round(index*(filtered.length-1)/(maxPoints-1))]);
   },[filtered]);
   const projection=useMemo(()=>projectFromHistoricalNav(history,amount,years,investmentType,categoryAverage),[history,amount,years,investmentType,categoryAverage]);
+  const taxProfile=useMemo(()=>fund?resolveMutualFundTaxProfile(fund.schemeName):null,[fund]);
   const scenarioTaxes=useMemo(()=>{
-    if(!projection)return new Map<ProjectionKey,MutualFundTaxEstimate>();
+    if(!projection||!taxProfile||taxProfile.kind==="review")return new Map<ProjectionKey,MutualFundTaxEstimate>();
     const finalProjection=projection.points.at(-1);
-    return new Map(projection.scenarios.map(scenario=>[
-      scenario.key,
-      estimateMutualFundTax(
+    const taxes=new Map<ProjectionKey,MutualFundTaxEstimate>();
+    projection.scenarios.forEach(scenario=>{
+      const estimate=estimateMutualFundTax(
         projection.invested,
         finalProjection?.[scenario.key]??0,
         projection.taxLots[scenario.key]??[],
-        taxType,
+        taxProfile,
         marginalTaxRate
-      )
-    ] as const));
-  },[projection,taxType,marginalTaxRate]);
+      );
+      if(estimate)taxes.set(scenario.key,estimate);
+    });
+    return taxes;
+  },[projection,taxProfile,marginalTaxRate]);
   if(loading)return <main className="shell fund-page"><div className="card loading-card" role="status">Loading fund history…</div></main>;
   if(error)return <main className="shell fund-page"><div className="card error-card" role="alert"><p>{error}</p><button className="btn" onClick={()=>{setLoading(true);setLoadAttempt(attempt=>attempt+1);}}>Try again</button></div></main>;
   if(!fund)return <main className="shell fund-page"><div className="card error-card" role="alert">Fund details are unavailable.</div></main>;
@@ -103,7 +105,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
     <div className="fund-header"><div><div className="muted" style={{fontSize:13}}>SCHEME {schemeCode}</div><h1 className="fund-title">{f.schemeName}</h1><span className="muted">{f.amc||"AMC unavailable"} · {f.category||"Category unavailable"}</span></div><div className="card latest-nav"><div className="muted" style={{fontSize:12}}>Latest NAV · {f.navDate||"Date unavailable"}</div><strong style={{fontSize:24}}>₹{typeof f.latestNav==="number"?f.latestNav.toFixed(4):"N/A"}</strong>{(staleNav||navAgeUnknown)&&<div className="stale-data" role="status">{staleNav?`Data may be stale · ${navAgeDays} days old`:"NAV date could not be verified"}</div>}</div></div>
     <section className="card chart-card">
       <div className="chart-heading"><h2 style={{margin:0}}>Historical NAV</h2><div className="chart-range-tabs" role="group" aria-label="Historical NAV range">{["1M","3M","6M","1Y","3Y","5Y","10Y","ALL"].map(r=><button key={r} className={range===r?"btn btn-primary":"btn"} aria-pressed={range===r} onClick={()=>setRange(r)}>{r}</button>)}</div></div>
-      {historyChartData.length>0?<div className="chart-frame nav-chart-frame"><ResponsiveContainer width="100%" height="100%"><AreaChart data={historyChartData} margin={{top:8,right:12,left:8,bottom:0}}><defs><linearGradient id="nav" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--accent)" stopOpacity={.22}/><stop offset="95%" stopColor="var(--accent)" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3"/><XAxis dataKey="date" stroke="#737a70" tickFormatter={v=>String(v).slice(0,7)} minTickGap={32}/><YAxis stroke="#737a70" domain={["auto","auto"]} width={64}/><Tooltip labelFormatter={v=>String(v)} formatter={v=>[Number(v).toFixed(4),"NAV"]} contentStyle={{backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6}} itemStyle={{color:"var(--text)"}}/><Area type="monotone" dataKey="nav" stroke="var(--accent)" fill="url(#nav)" dot={false}/></AreaChart></ResponsiveContainer></div>:<p className="muted empty-state">No NAV observations are available for this range.</p>}
+      {historyChartData.length>0?<div className="chart-frame nav-chart-frame"><ResponsiveContainer width="100%" height="100%"><AreaChart data={historyChartData} margin={{top:8,right:12,left:8,bottom:0}}><defs><linearGradient id="nav" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="var(--accent)" stopOpacity={.22}/><stop offset="95%" stopColor="var(--accent)" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3"/><XAxis dataKey="date" stroke="#737a70" tickFormatter={v=>String(v).slice(0,7)} minTickGap={32}/><YAxis stroke="#737a70" domain={["auto","auto"]} width={64}/><Tooltip labelFormatter={v=>String(v)} formatter={v=>[Number(v).toFixed(4),"NAV"]} position={{x:8,y:8}} allowEscapeViewBox={{x:false,y:false}} wrapperStyle={{maxWidth:"min(220px, calc(100vw - 32px))",pointerEvents:"none"}} contentStyle={{maxWidth:"min(220px, calc(100vw - 32px))",backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6,whiteSpace:"normal",overflowWrap:"anywhere"}} itemStyle={{color:"var(--text)",whiteSpace:"normal",overflowWrap:"anywhere"}}/><Area type="monotone" dataKey="nav" stroke="var(--accent)" fill="url(#nav)" dot={false}/></AreaChart></ResponsiveContainer></div>:<p className="muted empty-state">No NAV observations are available for this range.</p>}
     </section>
     <section className="cagr-grid">{[["1Y",f.oneYear],["3Y",f.threeYear],["5Y",f.fiveYear],["10Y",f.tenYear]].map(([label,value])=><div className="card cagr-card" key={String(label)}><div className="muted" style={{fontSize:12}}>{label} CAGR</div><strong style={{fontSize:20}}>{typeof value==="number"?`${value.toFixed(2)}%`:"N/A"}</strong></div>)}</section>
     <section className="card scenario-card">
@@ -113,9 +115,14 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
       {categoryAverageStatus==="loading"&&<p className="muted" role="status" style={{fontSize:12}}>Loading the category’s 5-year average…</p>}
       {(categoryAverageStatus==="unavailable"||categoryAverageStatus==="error")&&<p className="muted" role="status" style={{fontSize:12}}>{categoryAverageMessage} {projection?.coversRequestedHistory?"Fund-based cases remain available.":"Projections are withheld because the fund history does not cover this period."}</p>}
       <div className="projection-tax-settings">
-        <label className="sim-input" htmlFor="projection-tax-type"><span className="muted" style={{fontSize:12}}>Tax category for estimate</span><select id="projection-tax-type" className="input" value={taxType} onChange={event=>setTaxType(event.target.value as MutualFundTaxType)}><option value="equity">Equity-oriented fund</option><option value="non-equity">Debt / other non-equity fund</option></select></label>
-        {taxType==="non-equity"&&<label className="sim-input" htmlFor="projection-tax-rate"><span className="muted" style={{fontSize:12}}>Assumed marginal tax rate (%)</span><NumericInput id="projection-tax-rate" label="Assumed marginal tax rate" value={marginalTaxRate} min={0} max={42} onChange={setMarginalTaxRate}/></label>}
-        <p className="muted">Equity estimate applies 20% short-term tax and 12.5% long-term tax above ₹1.25 lakh, plus 4% cess. Debt / other funds use the entered slab rate.</p>
+        <div className="tax-profile">
+          <strong>{taxProfile?.label||"Tax profile unavailable"}</strong>
+          <span className="muted">{taxProfile?.note||"The scheme name is not available for automatic classification."}</span>
+          {taxProfile?.kind==="review"&&<span className="tax-review" role="status">No after-tax projection is shown until holdings and statutory classification are verified.</span>}
+          {taxProfile?.idcw&&<span className="muted">IDCW payouts are taxed at your slab rate and are excluded from NAV-only projections.</span>}
+        </div>
+        {taxProfile&&taxProfile.kind!=="review"&&(taxProfile.kind==="specified-debt"||taxProfile.kind==="other-non-equity")&&<label className="sim-input" htmlFor="projection-tax-rate"><span className="muted" style={{fontSize:12}}>Assumed marginal tax rate (%)</span><NumericInput id="projection-tax-rate" label="Assumed marginal tax rate" value={marginalTaxRate} min={0} max={42} onChange={setMarginalTaxRate}/></label>}
+        <p className="muted">Tax is inferred from this scheme name, not selected manually. Equity estimates apply 20% short-term tax and 12.5% long-term tax above the ₹1.25 lakh annual exemption. Qualifying other-fund long-term gains use 12.5%; specified debt-fund gains use your assumed slab rate. Estimates include 4% cess and transaction charges.</p>
       </div>
       <div className="sim-controls">
         <div className="sim-type-toggle" role="group" aria-label="Investment type"><button className={investmentType==="SIP"?"btn btn-primary":"btn"} aria-pressed={investmentType==="SIP"} onClick={()=>setInvestmentType("SIP")}>SIP</button><button className={investmentType==="Lumpsum"?"btn btn-primary":"btn"} aria-pressed={investmentType==="Lumpsum"} onClick={()=>setInvestmentType("Lumpsum")}>Lumpsum</button></div>
@@ -131,7 +138,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
         :<>
           <div className="scenario-grid">{scenarios.map(({key,label,rate})=>{
             const tax=scenarioTaxes.get(key);
-            return <div className="scenario-result" key={key}><div className="muted" style={{fontSize:12}}>{label}</div><strong className="scenario-result-value">{formatINR(tax?.afterTaxValue??finalProjection?.[key]??0)}</strong><span className="muted scenario-rate">After estimated tax · gross {formatINR(finalProjection?.[key]??0)} · tax {formatINR(tax?.totalTax??0)}</span><span className="muted scenario-rate">Assumed rate {rate.toFixed(2)}% · Invested {formatINR(invested)}</span></div>;
+            return <div className="scenario-result" key={key}><div className="muted" style={{fontSize:12}}>{label}</div><strong className="scenario-result-value">{formatINR(tax?.afterTaxValue??finalProjection?.[key]??0)}</strong><span className="muted scenario-rate">{tax?"After estimated tax & charges":"Gross value · tax classification needs review"} · gross {formatINR(finalProjection?.[key]??0)}</span><span className="muted scenario-rate">{tax?`Tax & charges ${formatINR(tax.totalTax+tax.stampDuty+tax.stt)} · `:""}Assumed rate {rate.toFixed(2)}% · Invested {formatINR(invested)}</span></div>;
           })}</div>
           <div style={{marginTop:24}}>
             <div className="chart-heading" style={{marginBottom:8}}>
@@ -144,7 +151,7 @@ export default function FundDetail({schemeCode}:{schemeCode:string}){
                   <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3"/>
                   <XAxis dataKey="year" type="number" domain={[0,years]} tickCount={Math.min(6,years+1)} stroke="#737a70" tickFormatter={value=>value===0?"Now":`Year ${Math.round(Number(value))}`}/>
                   <YAxis stroke="#737a70" domain={[0,"auto"]} tickFormatter={formatCompactINR} width={82}/>
-                  <Tooltip labelFormatter={value=>`Year ${Number(value).toFixed(1)}`} formatter={(value,name)=>[formatINR(Number(value)),String(name)]} reverseDirection={{x:true,y:false}} wrapperStyle={{maxWidth:"min(280px, calc(100vw - 40px))"}} contentStyle={{maxWidth:"min(280px, calc(100vw - 40px))",backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6,whiteSpace:"normal",overflowWrap:"anywhere",fontSize:13}} itemStyle={{color:"var(--text)",fontSize:12,whiteSpace:"normal",overflowWrap:"anywhere"}}/>
+                  <Tooltip labelFormatter={value=>`Year ${Number(value).toFixed(1)}`} formatter={(value,name)=>[formatINR(Number(value)),String(name)]} position={{x:8,y:32}} allowEscapeViewBox={{x:false,y:false}} wrapperStyle={{maxWidth:"min(220px, calc(100vw - 32px))",pointerEvents:"none"}} contentStyle={{maxWidth:"min(220px, calc(100vw - 32px))",backgroundColor:"var(--surface)",border:"1px solid var(--line)",borderRadius:6,whiteSpace:"normal",overflowWrap:"anywhere",fontSize:13}} itemStyle={{color:"var(--text)",fontSize:12,whiteSpace:"normal",overflowWrap:"anywhere"}}/>
                   <Legend/>
                   <Line type="linear" dataKey="invested" name="Total invested" stroke="#92998e" strokeWidth={2} dot={false}/>
                   {scenarios.map(scenario=><Line key={scenario.key} type="linear" dataKey={scenario.key} name={scenario.label} stroke={scenario.key==="minimum"?"#728073":scenario.key==="base"?"var(--accent)":"#b58b3d"} strokeWidth={scenario.key==="base"?2.5:2} dot={false}/>)}
